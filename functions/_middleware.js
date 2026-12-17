@@ -65,7 +65,8 @@ async function partnersInner(request, env, next, url) {
 
   if (path === '/partners/') return next();
   if (path === '/partners/api/projects') {
-    return json({ email, projects: visible.map(publicProject) });
+    const projects = await Promise.all(visible.map(async (p) => withSizes(env, publicProject(p))));
+    return json({ email, projects });
   }
 
   const [, , slug, ...rest] = path.split('/'); // '', 'partners', slug, ...
@@ -78,7 +79,7 @@ async function partnersInner(request, env, next, url) {
   if (rest.length === 1 && rest[0] === '') {
     return env.ASSETS.fetch(new Request(new URL('/partners/project/', url), request));
   }
-  return serveFile(env, url, request, slug, rest.join('/'));
+  return serveFile(env, url, request, project, rest);
 }
 
 export function projectsFor(manifest, email) {
@@ -93,7 +94,31 @@ const matches = (entry, email) => {
   return a.startsWith('@') ? email.endsWith(a) : a === email;
 };
 
-const publicProject = ({ slug, name, location, summary, items = [] }) => ({ slug, name, location, summary, items });
+const publicProject = ({ slug, name, location, summary, items = [] }) => ({
+  slug, name, location, summary,
+  items: items.map(({ title, path = '', kind, folder, updated, description }) => ({
+    title, path, kind, folder: folder || '', updated, description,
+    // A path ending in / is an interactive page (a Claude artifact): open only, no download.
+    type: String(path).endsWith('/') ? 'page' : 'file',
+  })),
+});
+
+// Adds each file's size (bytes) from one listing of the project's folder in R2.
+async function withSizes(env, project) {
+  const sizes = new Map();
+  let cursor;
+  try {
+    do {
+      const res = await env.PARTNER_FILES.list({ prefix: `${project.slug}/`, cursor });
+      for (const o of res.objects || []) sizes.set(o.key, o.size);
+      cursor = res.truncated ? res.cursor : undefined;
+    } while (cursor);
+  } catch { /* sizes are optional */ }
+  for (const it of project.items) {
+    if (it.type === 'file') it.size = sizes.get(`${project.slug}/${it.path.replace(/^\/+/, '')}`) ?? null;
+  }
+  return project;
+}
 
 async function loadManifest(env) {
   const obj = await env.PARTNER_FILES.get(MANIFEST_KEY);
@@ -101,8 +126,15 @@ async function loadManifest(env) {
   try { return JSON.parse(await obj.text()); } catch { return { projects: [] }; }
 }
 
-async function serveFile(env, url, request, slug, rest) {
-  if (rest.split('/').some((s) => s === '..' || s.startsWith('.'))) return page(404, 'Page not found', '');
+async function serveFile(env, url, request, project, segments) {
+  const slug = project.slug;
+  // File names can have spaces and other characters, so decode each part of the address.
+  let parts;
+  try { parts = segments.map((s) => decodeURIComponent(s)); } catch { return page(404, 'Page not found', ''); }
+  if (parts.some((s, i) => s.includes('/') || s === '..' || s.startsWith('.') || (s === '' && i < parts.length - 1))) {
+    return page(404, 'Page not found', '');
+  }
+  const rest = parts.join('/');
   let key = `${slug}/${rest}`;
   if (key.endsWith('/')) key += 'index.html';
   let obj = await env.PARTNER_FILES.get(key);
@@ -115,6 +147,15 @@ async function serveFile(env, url, request, slug, rest) {
   obj.writeHttpMetadata?.(headers);
   if (!headers.get('Content-Type')) headers.set('Content-Type', contentType(key));
   if (obj.httpEtag) headers.set('ETag', obj.httpEtag);
+  // Interactive pages (paths ending in /) are view-only: no download, even by editing the link.
+  const pagePrefixes = (project.items || []).map((i) => String(i.path || '').replace(/^\/+/, '')).filter((p) => p.endsWith('/'));
+  if (url.searchParams.has('download') && pagePrefixes.some((p) => rest.startsWith(p))) {
+    return page(403, 'This item can’t be downloaded', 'Interactive plans and models can be viewed here but not downloaded.');
+  }
+  if (url.searchParams.has('download')) {
+    const name = parts[parts.length - 1] || 'download';
+    headers.set('Content-Disposition', `attachment; filename="${name.replace(/[^\x20-\x7e]|["\\]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(name)}`);
+  }
   return new Response(request.method === 'HEAD' ? null : obj.body, { headers });
 }
 
