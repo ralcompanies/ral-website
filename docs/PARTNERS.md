@@ -55,6 +55,16 @@ Upload with the R2 dashboard or `scripts/partners_push.sh <local-folder>` (needs
 
 Partner projects don't appear on the public site. The "Adding a project" checklist in README.md doesn't apply to them.
 
+## Current setup (done 12/17/2026)
+
+| Item | Value |
+| --- | --- |
+| R2 bucket | `ral-partners`, bound to the Pages project as `PARTNER_FILES` (Production) |
+| Zero Trust team domain | `ralcompanies.cloudflareaccess.com` (Free plan) |
+| Access application | "RAL partners", protecting `www.ralcompanies.com/partners`, session 1 week, HTTP Only cookie |
+| Access policy | "Partners" (Allow, Include: Emails). Add each partner's email here as well as in `_partners.json`. |
+| Pages variables (Production) | `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` (the app's AUD tag) |
+
 ## One-time Cloudflare setup
 
 1. **R2 bucket.** Cloudflare dashboard > R2 > Create bucket, named `ral-partners`. Keep public access off. Upload `_partners.json` at the top level and the project folders.
