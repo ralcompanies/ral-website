@@ -12,7 +12,7 @@ Astro static site. All content lives in `src/content/` as small Markdown/YAML fi
 | `src/content/settings/company.yml` | Founding year (1979), stats (`{years}` is calculated), offices, contacts, partners. |
 | `src/content/settings/homepage.yml` | Hero images, ordered homepage projects, capability copy, quote. |
 | `src/content/taxonomies/` | Editable lists: project types, regions, RAL roles. |
-| Partner area (`/partners/`) | Not in this repo. Files and the access list live in a private R2 bucket. See `docs/PARTNERS.md`. |
+| Partner Portal (`/partners/`) | Not in this repo. Files and the access list live in a private R2 bucket. See `docs/PARTNERS.md`. |
 | `internal_notes` (any file) | Private pre-launch notes. Never rendered. |
 
 Schemas and rules: `src/content.config.ts`. A Featured project without a hero image, summary, hook or status will not build.

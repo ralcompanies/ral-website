@@ -3,8 +3,8 @@ import Base from '../../layouts/Base.astro';
 import PageIntro from '../../components/PageIntro.astro';
 import PartnerSession from '../../components/PartnerSession.astro';
 ---
-<Base title="Partners" description="RAL Companies partner area." noindex>
-  <PageIntro eyebrow="Partners" title="Your projects." lede="Plans, documents, and models RAL has shared with you.">
+<Base title="Partner Portal" description="RAL Companies Partner Portal." noindex>
+  <PageIntro eyebrow="Partner Portal" title="Your projects." lede="Plans, documents, and models RAL has shared with you.">
     <PartnerSession />
   </PageIntro>
   <section class="wrap plist-wrap" aria-labelledby="plist-h">
@@ -28,7 +28,7 @@ import PartnerSession from '../../components/PartnerSession.astro';
   const list = document.querySelector('[data-list]') as HTMLElement;
   const data = await loadPartnerData();
   if (!data) {
-    state.textContent = 'The partner area couldn’t load. Refresh the page, or email partners@ralcompanies.com.';
+    state.textContent = 'The Partner Portal couldn’t load. Refresh the page, or email partners@ralcompanies.com.';
   } else {
     showSession(data.email);
     if (!data.projects.length) {
