@@ -58,10 +58,11 @@ async function partnersInner(request, env, next, url) {
   if (request.method !== 'GET' && request.method !== 'HEAD' && !isAdminApi) return text(405, 'Method not allowed.');
   if (path === '/partners') return redirect(url, '/partners/');
   if (path === '/partners/admin') return redirect(url, '/partners/admin/');
-  if (!env.PARTNER_FILES || !env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) {
+  const preview = previewEmail(url, env);
+  if (!env.PARTNER_FILES || (!preview && (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD))) {
     return page(503, 'The Partner Portal is not set up yet', 'Please check back soon, or email partners@ralcompanies.com.');
   }
-  const email = await accessEmail(request, env);
+  const email = preview || await accessEmail(request, env);
   if (!email) {
     if (isAdminApi) return new Response(JSON.stringify({ error: 'Your sign-in expired. Reload the page to sign in again.' }), { status: 401, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
     return page(401, 'Sign in to the Partner Portal', 'Partner Portal sign-in only works at www.ralcompanies.com/partners/.');
@@ -182,6 +183,16 @@ const TYPES = {
   woff2: 'font/woff2', glb: 'model/gltf-binary', mp4: 'video/mp4', zip: 'application/zip',
 };
 export const contentType = (key) => TYPES[key.split('.').pop().toLowerCase()] || 'application/octet-stream';
+
+// Test mode for preview links. Access only runs on www, so on a password-protected
+// *.pages.dev preview with PREVIEW_PARTNER_EMAIL set (Preview environment only),
+// everyone who passes the preview password is treated as that email. Bind the
+// Preview environment to a separate test bucket so previews never touch real files.
+export function previewEmail(url, env) {
+  if (!url.hostname.endsWith('.pages.dev') || !env.PREVIEW_PASSWORD || !env.PREVIEW_PARTNER_EMAIL) return null;
+  const e = String(env.PREVIEW_PARTNER_EMAIL).trim().toLowerCase();
+  return e.includes('@') ? e : null;
+}
 
 /* ------------------------------------------------- Cloudflare Access token */
 

@@ -32,6 +32,15 @@ Files up to 90 MB upload in one go. Bigger files upload in 50 MB parts automatic
 
 The code is `functions-lib/partners-admin.js` (API, under `/partners/api/admin/`) and `src/pages/partners/admin.astro` (page). Changes must come from the site's own pages: the API requires an `X-RAL-Admin` header and a same-site `Origin`.
 
+### Trying changes on a preview link
+
+Cloudflare Access only runs on www.ralcompanies.com, so on a `*.pages.dev` preview the portal can't sign anyone in. Test mode fills that gap. In Pages > Settings, under the **Preview** environment only:
+
+1. Bindings: R2 bucket `PARTNER_FILES` → a separate test bucket (for example `ral-partners-test`, created in R2 first). Never the real `ral-partners`.
+2. Variables: `PREVIEW_PARTNER_EMAIL` = the email to act as (for example your own), and `PARTNER_MANAGERS` = that same email.
+
+Then open the PR's preview link, enter the preview password, and go to `/partners/admin/`. Everyone who knows the preview password acts as that email, which is why it must be a test bucket. Test mode only runs on `*.pages.dev` with the preview password set, and never on www.
+
 ### Keeping the sign-in list in step (optional, recommended)
 
 Without this, the admin page controls what each person sees, but a brand-new outside partner also has to be added to the Access policy by hand before they can sign in. With it, every save rewrites the "Partners" Access policy's Include rules from the list (every partner email and domain, `admins`, and admins), and "Remove from portal" also ends their Access session and frees their seat.
