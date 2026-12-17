@@ -55,15 +55,22 @@ Upload with the R2 dashboard or `scripts/partners_push.sh <local-folder>` (needs
 
 Partner projects don't appear on the public site. The "Adding a project" checklist in README.md doesn't apply to them.
 
-## Current setup (done 12/17/2026)
+## Current setup (12/17/2026)
 
 | Item | Value |
 | --- | --- |
 | R2 bucket | `ral-partners`, bound to the Pages project as `PARTNER_FILES` (Production) |
-| Zero Trust team domain | `ralcompanies.cloudflareaccess.com` (Free plan) |
-| Access application | "RAL partners", protecting `www.ralcompanies.com/partners`, session 1 week, HTTP Only cookie |
-| Access policy | "Partners" (Allow, Include: Emails). Add each partner's email here as well as in `_partners.json`. |
+| Zero Trust | Team domain `ralcompanies.cloudflareaccess.com`, organization name "RAL Companies", Free plan |
+| Login method | One-time PIN (emailed code) only. Instant sign-in is on, so partners go straight to the email box. |
+| Login page | RAL branding: logo `https://www.ralcompanies.com/icon-512.png`, white background, ink text, header "Partner sign-in", footer "Questions? partners@ralcompanies.com". A custom HTML login template isn't available on the Free plan (tried 12/17/2026), so the small Cloudflare Access mark stays. |
+| Access application | "RAL partners", protecting `www.ralcompanies.com/partners`, session 1 week, HTTP Only cookie, hidden from the App Launcher |
+| Access policy | "Partners" (Allow). Include: `jwein@ralcompanies.com` and emails ending in `ralcompanies.com`. Add outside partners here as well as in `_partners.json`. |
+| `_partners.json` admins | `@ralcompanies.com`, so everyone at RAL sees every project |
+| Seat expiry | Seats free up after 1 month without a sign-in (730h). That only frees the seat; the person can sign in again later. |
 | Pages variables (Production) | `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` (the app's AUD tag) |
+| API token for Claude | "claude-ral-website" (no expiry). Permissions used: Access: Apps and Policies, Access: Organizations, Identity Providers, and Groups, and Workers R2 Storage, all Edit. Access: Custom Pages is no longer needed. |
+
+**Claude artifacts that use live data** (a Google Sheets connector, shared storage, or "save" buttons) only work inside Claude. Copied here, they show the data built into the page when it was last published, read-only. Ask before posting one.
 
 ## One-time Cloudflare setup
 
@@ -85,4 +92,4 @@ Until steps 2 and 5 are done, `/partners/` shows "The partner area is not set up
 
 ## Seats and cost
 
-The Zero Trust Free plan covers up to 50 users. A user takes a seat when they first sign in. You can free a seat by removing someone in the Zero Trust dashboard's user list once they no longer need access. Past 50, the Pay-as-you-go plan is priced per user per month. Upgrading doesn't change anything in this setup.
+The Zero Trust Free plan covers up to 50 users. A user takes a seat when they first sign in. Seats free up automatically after 1 month without a sign-in (see Current setup), or you can remove someone by hand in the Zero Trust dashboard's user list. Past 50, the Pay-as-you-go plan is priced per user per month. Upgrading doesn't change anything in this setup.
