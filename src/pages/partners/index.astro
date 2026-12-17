@@ -1,0 +1,53 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageIntro from '../../components/PageIntro.astro';
+import PartnerSession from '../../components/PartnerSession.astro';
+---
+<Base title="Partners" description="RAL Companies partner area." noindex>
+  <PageIntro eyebrow="Partners" title="Your projects." lede="Plans, documents, and models RAL has shared with you.">
+    <PartnerSession />
+  </PageIntro>
+  <section class="wrap plist-wrap" aria-labelledby="plist-h">
+    <div class="strip"><h2 id="plist-h" class="label">Projects</h2></div>
+    <p class="meta" data-state>Loading…</p>
+    <ul class="plist" data-list hidden></ul>
+  </section>
+</Base>
+<style>
+  .plist-wrap { padding-bottom: var(--section); }
+  .plist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-5) var(--gutter); }
+  .plist :global(a) { display: grid; gap: var(--s-1); align-content: start; border-top: 1px solid var(--ink); padding-top: var(--s-3); height: 100%; }
+  .plist :global(.plist__loc) { color: var(--graphite); }
+  .plist :global(a:hover .h2) { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.15em; }
+  @media (max-width: 1000px) { .plist { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 600px) { .plist { grid-template-columns: 1fr; } }
+</style>
+<script>
+  import { loadPartnerData, el, showSession } from '../../lib/partners-client';
+  const state = document.querySelector('[data-state]') as HTMLElement;
+  const list = document.querySelector('[data-list]') as HTMLElement;
+  const data = await loadPartnerData();
+  if (!data) {
+    state.textContent = 'The partner area couldn’t load. Refresh the page, or email partners@ralcompanies.com.';
+  } else {
+    showSession(data.email);
+    if (!data.projects.length) {
+      state.textContent = 'No projects have been shared with this email yet. If you expected to see one, email partners@ralcompanies.com.';
+    } else {
+      state.hidden = true;
+      for (const p of data.projects) {
+        const a = el('a');
+        a.href = `/partners/${p.slug}/`;
+        if (p.location) a.append(el('p', 'label plist__loc', p.location));
+        a.append(el('h3', 'h2', p.name));
+        if (p.summary) a.append(el('p', 'meta', p.summary));
+        const n = p.items?.length || 0;
+        a.append(el('p', 'meta', `${n} ${n === 1 ? 'item' : 'items'}`));
+        const li = el('li');
+        li.append(a);
+        list.append(li);
+      }
+      list.hidden = false;
+    }
+  }
+</script>

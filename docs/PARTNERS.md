@@ -1,0 +1,88 @@
+# Partner area
+
+`/partners/` is a sign-in area where RAL shares project documents and Claude-made artifacts with outside partners. Each partner sees only the projects they've been added to.
+
+## How it works
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| Sign-in | Cloudflare Access (Zero Trust), protecting `www.ralcompanies.com/partners` | Emails the partner a 6-digit code and confirms they own that address. No passwords. |
+| Permissions | `_partners.json` in the R2 bucket | Says which emails can see which projects. |
+| Files | R2 bucket `ral-partners`, one folder per project | The documents and artifacts. |
+| Gatekeeper | `functions/_middleware.js` | Checks the Access token's signature, reads `_partners.json`, and serves only the allowed projects. |
+| Pages | `src/pages/partners/index.astro`, `project.astro` | The project list and project pages. They hold no partner data; they load it after sign-in. |
+
+**This repo is public.** Never commit partner files, partner emails, or `_partners.json` here. They live only in R2.
+
+On `*.pages.dev` previews, the partner area answers "Sign in" and shows nothing, because Access only runs on www.ralcompanies.com.
+
+## The access list (`_partners.json`)
+
+```json
+{
+  "admins": ["you@ralcompanies.com"],
+  "projects": [
+    {
+      "slug": "crozet-va",
+      "name": "Crozet, VA",
+      "location": "Albemarle County, Virginia",
+      "summary": "One line shown on the project list.",
+      "partners": ["jane@firm.com", "@lenderbank.com"],
+      "items": [
+        { "title": "Crozet New Town master plan", "path": "master-plan/", "kind": "Interactive plan",
+          "updated": "2026-12-16", "description": "One line shown on the project page." }
+      ]
+    }
+  ]
+}
+```
+
+- `admins` see every project.
+- `partners` takes full addresses or a whole domain (`@lenderbank.com`).
+- `slug` is the folder name in R2 and the URL: `/partners/crozet-va/`. `api` and `project` are reserved.
+- `path` is relative to the project folder. A path ending in `/` serves that folder's `index.html`.
+- Changes take effect on the partner's next page load. No redeploy needed.
+
+## Adding things
+
+**A new partner on an existing project:** add their email to that project's `partners`. If they aren't yet allowed by the Access policy, add them there too (step 4 below).
+
+**A new artifact:** upload its folder to `<slug>/<name>/` in R2 and add an entry to the project's `items`. Artifacts that load their own files with relative paths (`fetch('project.json')`) work as is.
+
+**A new project:** pick a slug, upload files under `<slug>/`, and add a project entry.
+
+Upload with the R2 dashboard or `scripts/partners_push.sh <local-folder>` (needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`).
+
+Partner projects don't appear on the public site. The "Adding a project" checklist in README.md doesn't apply to them.
+
+## Current setup (done 12/17/2026)
+
+| Item | Value |
+| --- | --- |
+| R2 bucket | `ral-partners`, bound to the Pages project as `PARTNER_FILES` (Production) |
+| Zero Trust team domain | `ralcompanies.cloudflareaccess.com` (Free plan) |
+| Access application | "RAL partners", protecting `www.ralcompanies.com/partners`, session 1 week, HTTP Only cookie |
+| Access policy | "Partners" (Allow, Include: Emails). Add each partner's email here as well as in `_partners.json`. |
+| Pages variables (Production) | `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` (the app's AUD tag) |
+
+## One-time Cloudflare setup
+
+1. **R2 bucket.** Cloudflare dashboard > R2 > Create bucket, named `ral-partners`. Keep public access off. Upload `_partners.json` at the top level and the project folders.
+2. **Bind it to the site.** Workers & Pages > the site's Pages project > Settings > Bindings > Add > R2 bucket. Variable name `PARTNER_FILES`, bucket `ral-partners`. Add it for Production (and Preview if wanted).
+3. **Turn on Zero Trust.** Dashboard > Zero Trust. Choose a team name (for example `ral`, giving `ral.cloudflareaccess.com`) and the Free plan (up to 50 users). One-time PIN login is on by default.
+4. **Create the Access application.** Zero Trust > Access > Applications > Add an application > Self-hosted.
+   - Name: RAL partners. Domain: `www.ralcompanies.com`, path `partners`.
+   - Session duration: 1 week (or your choice).
+   - Policy "Partners", action Allow, Include: Emails (and Emails ending in, for whole firms) for everyone who should be able to sign in. This keeps strangers from using up seats. `_partners.json` still decides which projects each person sees.
+   - Login method: One-time PIN.
+   - After saving, copy the application's **Application Audience (AUD) tag**.
+5. **Tell the site about Access.** Pages project > Settings > Variables and secrets, Production:
+   - `ACCESS_TEAM_DOMAIN` = `ral.cloudflareaccess.com` (your team domain)
+   - `ACCESS_AUD` = the AUD tag from step 4
+6. **Redeploy** (Deployments > latest production > Retry deployment) so the binding and variables take effect.
+
+Until steps 2 and 5 are done, `/partners/` shows "The partner area is not set up yet."
+
+## Seats and cost
+
+The Zero Trust Free plan covers up to 50 users. A user takes a seat when they first sign in. You can free a seat by removing someone in the Zero Trust dashboard's user list once they no longer need access. Past 50, the Pay-as-you-go plan is priced per user per month. Upgrading doesn't change anything in this setup.

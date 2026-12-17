@@ -1,0 +1,70 @@
+---
+// One shell for every partner project. The middleware serves it at
+// /partners/<slug>/ after checking access; the script reads the slug from the URL.
+import Base from '../../layouts/Base.astro';
+import PartnerSession from '../../components/PartnerSession.astro';
+---
+<Base title="Partners" description="RAL Companies partner area." noindex>
+  <header class="pintro wrap">
+    <p class="label pintro__eyebrow"><a href="/partners/">Partners</a><span data-loc></span></p>
+    <h1 class="display pintro__title" data-name>&nbsp;</h1>
+    <p class="lead pintro__lede" data-summary hidden></p>
+    <PartnerSession />
+  </header>
+  <section class="wrap items-wrap" aria-labelledby="items-h">
+    <div class="strip"><h2 id="items-h" class="label">Documents and models</h2></div>
+    <p class="meta" data-state>Loading…</p>
+    <ul class="items" data-list hidden></ul>
+  </section>
+</Base>
+<style>
+  .pintro { padding-top: clamp(3rem, 2rem + 5vw, 7rem); padding-bottom: var(--s-6); }
+  .pintro__eyebrow { color: var(--graphite); margin-bottom: var(--s-3); }
+  .pintro__eyebrow a { border-bottom: 1px solid currentColor; }
+  .pintro__title { max-width: 18ch; }
+  .pintro__lede { margin-top: var(--s-4); }
+  .items-wrap { padding-bottom: var(--section); }
+  .items { list-style: none; margin: 0; padding: 0; }
+  .items :global(li) { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; gap: var(--s-2) var(--gutter); align-items: baseline; border-top: 1px solid var(--rule); padding-block: var(--s-3); }
+  .items :global(li:last-child) { border-bottom: 1px solid var(--rule); }
+  .items :global(.items__kind) { color: var(--graphite); margin-bottom: 0.35rem; }
+  .items :global(.link) { white-space: nowrap; justify-self: start; }
+  @media (max-width: 800px) { .items :global(li) { grid-template-columns: 1fr; } }
+</style>
+<script>
+  import { loadPartnerData, el, formatDate, showSession } from '../../lib/partners-client';
+  const slug = location.pathname.split('/')[2] || '';
+  const state = document.querySelector('[data-state]') as HTMLElement;
+  const list = document.querySelector('[data-list]') as HTMLElement;
+  const data = await loadPartnerData();
+  const p = data?.projects.find((x) => x.slug === slug);
+  if (!data || !p) {
+    state.textContent = 'This project couldn’t load. Go back to the partner home, or email partners@ralcompanies.com.';
+  } else {
+    showSession(data.email);
+    document.title = `${p.name} | Partners | RAL Companies`;
+    (document.querySelector('[data-name]') as HTMLElement).textContent = p.name;
+    if (p.location) (document.querySelector('[data-loc]') as HTMLElement).textContent = ` · ${p.location}`;
+    const sum = document.querySelector('[data-summary]') as HTMLElement;
+    if (p.summary) { sum.textContent = p.summary; sum.hidden = false; }
+    if (!p.items.length) {
+      state.textContent = 'Nothing has been posted to this project yet.';
+    } else {
+      state.hidden = true;
+      for (const it of p.items) {
+        const li = el('li');
+        const head = el('div');
+        if (it.kind) head.append(el('p', 'label items__kind', it.kind));
+        head.append(el('h3', 'h2', it.title));
+        const body = el('div');
+        if (it.description) body.append(el('p', '', it.description));
+        if (it.updated) body.append(el('p', 'meta', `Updated ${formatDate(it.updated)}`));
+        const a = el('a', 'link', 'Open');
+        a.href = `/partners/${p.slug}/${it.path.replace(/^\/+/, '')}`;
+        li.append(head, body, a);
+        list.append(li);
+      }
+      list.hidden = false;
+    }
+  }
+</script>
