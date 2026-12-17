@@ -7,9 +7,9 @@
 import Base from '../../layouts/Base.astro';
 import PartnerSession from '../../components/PartnerSession.astro';
 ---
-<Base title="Partners" description="RAL Companies partner area." noindex>
+<Base title="Partner Portal" description="RAL Companies Partner Portal." noindex>
   <header class="pintro wrap">
-    <p class="label pintro__eyebrow"><a href="/partners/">Partners</a><span data-loc></span></p>
+    <p class="label pintro__eyebrow"><a href="/partners/">Partner Portal</a><span data-loc></span></p>
     <h1 class="display pintro__title" data-name>&nbsp;</h1>
     <p class="lead pintro__lede" data-summary hidden></p>
     <PartnerSession />
@@ -82,7 +82,7 @@ import PartnerSession from '../../components/PartnerSession.astro';
     state.textContent = 'This project couldn’t load. Go back to the partner home, or email partners@ralcompanies.com.';
   } else {
     showSession(data.email);
-    document.title = `${p.name} | Partners | RAL Companies`;
+    document.title = `${p.name} | Partner Portal | RAL Companies`;
     $('[data-name]').textContent = p.name;
     if (p.location) $('[data-loc]').textContent = ` · ${p.location}`;
     const sum = $('[data-summary]');

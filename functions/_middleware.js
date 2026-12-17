@@ -3,7 +3,7 @@
 // 1. Sends the bare domain to www.
 // 2. Password-protects every deployment on *.pages.dev (previews and staging).
 //    Set PREVIEW_PASSWORD in Cloudflare Pages > Settings > Variables.
-// 3. Serves the partner area under /partners/. See docs/PARTNERS.md.
+// 3. Serves the Partner Portal under /partners/. See docs/PARTNERS.md.
 //    Cloudflare Access signs partners in by email code; this file checks the
 //    Access token and decides which projects each person can see. Partner files
 //    and the access list live in a private R2 bucket, never in this (public) repo.
@@ -54,11 +54,11 @@ async function partnersInner(request, env, next, url) {
   const path = url.pathname;
   if (path === '/partners') return redirect(url, '/partners/');
   if (!env.PARTNER_FILES || !env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) {
-    return page(503, 'The partner area is not set up yet', 'Please check back soon, or email partners@ralcompanies.com.');
+    return page(503, 'The Partner Portal is not set up yet', 'Please check back soon, or email partners@ralcompanies.com.');
   }
   const email = await accessEmail(request, env);
   if (!email) {
-    return page(401, 'Sign in to the partner area', 'Partner sign-in only works at www.ralcompanies.com/partners/.');
+    return page(401, 'Sign in to the Partner Portal', 'Partner Portal sign-in only works at www.ralcompanies.com/partners/.');
   }
   const manifest = await loadManifest(env);
   const visible = projectsFor(manifest, email);
@@ -234,6 +234,6 @@ const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', 
 function page(status, title, body) {
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${title} | RAL Companies</title>
 <style>body{margin:0;font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;background:#fff;color:#141413}main{max-width:36rem;margin:18vh auto 0;padding:0 1.5rem}p.k{font-size:.8125rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#5d5b56;margin:0 0 1rem}h1{font:400 2rem/1.2 "Shippori Mincho B1",Georgia,serif;margin:0 0 1rem}a{color:inherit}</style></head>
-<body><main><p class="k">RAL Companies · Partners</p><h1>${title}</h1>${body ? `<p>${body}</p>` : ''}<p><a href="/partners/">Partner home</a> · <a href="/">ralcompanies.com</a></p></main></body></html>`;
+<body><main><p class="k">RAL Companies · Partner Portal</p><h1>${title}</h1>${body ? `<p>${body}</p>` : ''}<p><a href="/partners/">Partner Portal home</a> · <a href="/">ralcompanies.com</a></p></main></body></html>`;
   return new Response(html, { status, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }

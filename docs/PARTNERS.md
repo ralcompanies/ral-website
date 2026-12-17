@@ -1,4 +1,4 @@
-# Partner area
+# Partner Portal
 
 `/partners/` is a sign-in area where RAL shares project documents and Claude-made artifacts with outside partners. Each partner sees only the projects they've been added to.
 
@@ -14,7 +14,7 @@
 
 **This repo is public.** Never commit partner files, partner emails, or `_partners.json` here. They live only in R2.
 
-On `*.pages.dev` previews, the partner area answers "Sign in" and shows nothing, because Access only runs on www.ralcompanies.com.
+On `*.pages.dev` previews, the Partner Portal answers "Sign in" and shows nothing, because Access only runs on www.ralcompanies.com.
 
 ## The access list (`_partners.json`)
 
@@ -74,7 +74,7 @@ Partner projects don't appear on the public site. The "Adding a project" checkli
 | R2 bucket | `ral-partners`, bound to the Pages project as `PARTNER_FILES` (Production) |
 | Zero Trust | Team domain `ralcompanies.cloudflareaccess.com`, organization name "RAL Companies", Free plan |
 | Login method | One-time PIN (emailed code) only. Instant sign-in is on, so partners go straight to the email box. |
-| Login page | RAL branding: logo `https://www.ralcompanies.com/icon-512.png`, white background, ink text, header "Partner sign-in", footer "Questions? partners@ralcompanies.com". A custom HTML login template isn't available on the Free plan (tried 12/17/2026), so the small Cloudflare Access mark stays. |
+| Login page | RAL branding: logo `https://www.ralcompanies.com/icon-512.png`, white background, ink text, header "Partner Portal", footer "Questions? partners@ralcompanies.com". A custom HTML login template isn't available on the Free plan (tried 12/17/2026), so the small Cloudflare Access mark stays. |
 | Access application | "RAL partners", protecting `www.ralcompanies.com/partners`, session 1 week, HTTP Only cookie, hidden from the App Launcher |
 | Access policy | "Partners" (Allow). Include: `jwein@ralcompanies.com` and emails ending in `ralcompanies.com`. Add outside partners here as well as in `_partners.json`. |
 | `_partners.json` admins | `@ralcompanies.com`, so everyone at RAL sees every project |
@@ -100,7 +100,7 @@ Partner projects don't appear on the public site. The "Adding a project" checkli
    - `ACCESS_AUD` = the AUD tag from step 4
 6. **Redeploy** (Deployments > latest production > Retry deployment) so the binding and variables take effect.
 
-Until steps 2 and 5 are done, `/partners/` shows "The partner area is not set up yet."
+Until steps 2 and 5 are done, `/partners/` shows "The Partner Portal is not set up yet."
 
 ## Seats and cost
 
