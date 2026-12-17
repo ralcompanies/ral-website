@@ -267,3 +267,7 @@
   name: "Cayman Marl Road"
   tier: local
   website: https://caymanmarlroad.com
+- id: yahoo-finance
+  name: "Yahoo Finance"
+  tier: national
+  website: https://finance.yahoo.com
