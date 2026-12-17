@@ -1,0 +1,666 @@
+---
+// Partner Portal admin: who can sign in, who sees which project, and which files
+// each project shows. The middleware only serves this page to admins, and every
+// change goes through /partners/api/admin/ (functions-lib/partners-admin.js).
+// Nothing about partners is built into this page; it loads after sign-in.
+import Base from '../../layouts/Base.astro';
+import PartnerSession from '../../components/PartnerSession.astro';
+---
+<Base title="Partner Portal admin" description="RAL Companies Partner Portal admin." noindex>
+  <header class="pintro wrap">
+    <p class="label pintro__eyebrow"><a href="/partners/">Partner Portal</a> · Admin</p>
+    <h1 class="display pintro__title">Manage the portal.</h1>
+    <PartnerSession />
+  </header>
+  <section class="wrap adm">
+    <nav class="tabs" aria-label="Admin sections">
+      <button type="button" class="tab" data-tab="people" aria-pressed="true">People</button>
+      <button type="button" class="tab" data-tab="projects" aria-pressed="false">Projects and files</button>
+      <button type="button" class="tab" data-tab="activity" aria-pressed="false">Activity</button>
+    </nav>
+    <p class="bar" data-bar role="status" aria-live="polite"></p>
+    <div data-view><p class="meta">Loading…</p></div>
+  </section>
+</Base>
+<style>
+  .pintro { padding-top: clamp(3rem, 2rem + 5vw, 7rem); padding-bottom: var(--s-5); }
+  .pintro__eyebrow { color: var(--graphite); margin-bottom: var(--s-3); }
+  .pintro__eyebrow a { border-bottom: 1px solid currentColor; }
+  .adm { padding-bottom: var(--section); }
+  .tabs { display: flex; gap: var(--s-4); border-bottom: 1px solid var(--ink); margin-bottom: var(--s-4); flex-wrap: wrap; }
+  .tab { font: inherit; font-weight: 500; background: none; border: 0; padding: var(--s-2) 0; cursor: pointer; color: var(--graphite); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tab[aria-pressed='true'] { color: var(--ink); border-bottom-color: var(--ink); }
+  .bar { min-height: 1.5em; margin: 0 0 var(--s-4); font-size: var(--fs-small); }
+  .bar[data-kind='error'] { color: #9b1c1c; }
+  .bar[data-kind='warn'] { color: #7a5200; }
+  :global(.adm h2) { font-family: var(--font-display); font-weight: 400; font-size: 1.75rem; margin: var(--s-6) 0 var(--s-2); }
+  :global(.adm h2:first-child) { margin-top: 0; }
+  :global(.adm h3) { font-family: var(--font-display); font-weight: 400; font-size: 1.375rem; margin: 0; }
+  :global(.adm .hint) { color: var(--graphite); font-size: var(--fs-small); margin: 0 0 var(--s-3); max-width: 46rem; }
+  :global(.adm input[type='text']), :global(.adm input[type='email']), :global(.adm input[type='date']), :global(.adm input[type='search']), :global(.adm textarea), :global(.adm select) {
+    font: inherit; font-size: 0.9375rem; padding: 0.45rem 0.6rem; border: 1px solid var(--rule-strong); background: var(--paper); color: var(--ink); width: 100%; min-width: 0; border-radius: 0; }
+  :global(.adm textarea) { min-height: 3.2rem; resize: vertical; }
+  :global(.adm label.f) { display: grid; gap: 0.25rem; font-size: var(--fs-small); color: var(--graphite); }
+  :global(.adm .b) { font: inherit; font-size: 0.875rem; font-weight: 500; min-height: 2.4rem; padding: 0.4rem 0.9rem; border: 1px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; white-space: nowrap; }
+  :global(.adm .b--solid) { background: var(--ink); color: var(--paper); }
+  :global(.adm .b--danger) { border-color: #9b1c1c; color: #9b1c1c; }
+  :global(.adm .b:disabled) { opacity: 0.4; cursor: default; }
+  :global(.adm .lnk) { font: inherit; font-size: var(--fs-small); background: none; border: 0; border-bottom: 1px solid currentColor; padding: 0; cursor: pointer; color: inherit; }
+  :global(.adm .lnk--danger) { color: #9b1c1c; }
+  :global(.adm .row) { display: flex; gap: var(--s-2); align-items: end; flex-wrap: wrap; }
+  :global(.adm .row > label.f) { flex: 1 1 14rem; }
+  :global(.adm .box) { border: 1px solid var(--rule-strong); padding: var(--s-4); margin-bottom: var(--s-4); }
+  :global(.adm table) { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+  :global(.adm th) { text-align: left; font-size: var(--fs-label); letter-spacing: 0.08em; text-transform: uppercase; color: var(--graphite); font-weight: 600; padding: var(--s-2) var(--s-2) var(--s-2) 0; border-bottom: 1px solid var(--ink); }
+  :global(.adm td) { vertical-align: top; padding: var(--s-3) var(--s-2) var(--s-3) 0; border-bottom: 1px solid var(--rule); }
+  :global(.adm .who) { font-weight: 500; overflow-wrap: anywhere; }
+  :global(.adm .chips) { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; }
+  :global(.adm .chips label) { display: inline-flex; gap: 0.35rem; align-items: center; font-size: 0.875rem; }
+  :global(.adm .chips input) { accent-color: var(--ink); }
+  :global(.adm .tag) { display: inline-flex; gap: 0.4rem; align-items: center; border: 1px solid var(--rule-strong); padding: 0.15rem 0.5rem; font-size: 0.875rem; }
+  :global(.adm .tag button) { background: none; border: 0; cursor: pointer; font-size: 1rem; line-height: 1; padding: 0 0.1rem; color: var(--graphite); }
+  :global(.adm .split) { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: var(--s-5); align-items: start; }
+  :global(.adm .plist) { display: grid; gap: 0; border-top: 1px solid var(--ink); }
+  :global(.adm .plist button) { font: inherit; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--rule); padding: var(--s-2) 0; cursor: pointer; color: var(--ink); }
+  :global(.adm .plist button[aria-current='true']) { font-weight: 600; }
+  :global(.adm .plist button .meta) { display: block; font-weight: 400; }
+  :global(.adm .items) { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); }
+  :global(.adm .items > li) { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: var(--s-2); padding: var(--s-3) 0; border-bottom: 1px solid var(--rule); }
+  :global(.adm .mv) { display: grid; gap: 0.2rem; align-content: start; }
+  :global(.adm .mv button) { font: inherit; font-size: 0.75rem; background: none; border: 1px solid var(--rule-strong); cursor: pointer; padding: 0.1rem 0; }
+  :global(.adm .mv button:disabled) { opacity: 0.3; cursor: default; }
+  :global(.adm .igrid) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-2); }
+  :global(.adm .igrid .wide) { grid-column: span 2; }
+  :global(.adm .ifoot) { display: flex; gap: var(--s-3); flex-wrap: wrap; align-items: baseline; margin-top: var(--s-2); font-size: var(--fs-small); color: var(--graphite); }
+  :global(.adm .ifoot code) { overflow-wrap: anywhere; }
+  :global(.adm .muted) { color: var(--graphite); }
+  :global(.adm .act-list) { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); }
+  :global(.adm .act-list li) { padding: var(--s-2) 0; border-bottom: 1px solid var(--rule); display: grid; grid-template-columns: 12rem 16rem minmax(0, 1fr); gap: var(--s-3); font-size: 0.9375rem; }
+  @media (max-width: 900px) {
+    :global(.adm .split) { grid-template-columns: 1fr; }
+    :global(.adm .igrid) { grid-template-columns: 1fr 1fr; }
+    :global(.adm .act-list li) { grid-template-columns: 1fr; gap: 0; }
+    :global(.adm table), :global(.adm tbody), :global(.adm tr), :global(.adm td) { display: block; }
+    :global(.adm thead) { display: none; }
+    :global(.adm td) { border: 0; padding: var(--s-1) 0; }
+    :global(.adm tr) { border-bottom: 1px solid var(--rule); padding: var(--s-2) 0; }
+  }
+</style>
+<script>
+  import { el, showSession, formatDate } from '../../lib/partners-client';
+
+  /* ------------------------------------------------------------ types, state */
+  type Item = { title: string; path: string; kind?: string; folder?: string; updated?: string; description?: string };
+  type Project = { slug: string; name: string; location?: string; summary?: string; partners?: string[]; items?: Item[] };
+  type Manifest = { admins?: string[]; managers?: string[]; projects: Project[]; [k: string]: unknown };
+  type FileInfo = { key: string; size: number; uploaded: string };
+  type AccessUser = { email: string; lastSignIn: string | null; seat: boolean };
+  type State = {
+    email: string; etag: string | null; manifest: Manifest; managersFromSettings: string[];
+    files: Record<string, FileInfo[]>; activity: { at: string; by: string; note: string }[]; backups: string[];
+    access: { syncConfigured: boolean; users: AccessUser[] | null };
+  };
+
+  let S: State;
+  let tab = 'people';
+  let sel = '';            // selected project slug
+  let busy = false;
+  const view = document.querySelector('[data-view]') as HTMLElement;
+  const bar = document.querySelector('[data-bar]') as HTMLElement;
+
+  const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const DOMAIN = /^@[a-z0-9.-]+\.[a-z]{2,}$/;
+  const isEntry = (s: string) => EMAIL.test(s) || DOMAIN.test(s);
+  const norm = (s: string) => s.trim().toLowerCase();
+  const today = () => new Date().toLocaleDateString('en-CA');
+  const fmtSize = (n?: number | null) => n == null ? '' : n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(2)} GB`;
+  const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  // One part of a storage path: no slashes, no leading dots, no control characters.
+  const seg = (s: string) => s.replace(/[\\/\u0000-\u001f]+/g, '-').replace(/^\.+/, '').trim();
+  const projects = () => S.manifest.projects;
+  const proj = (slug: string) => projects().find((p) => p.slug === slug);
+  const fileUrl = (slug: string, path: string) => `/partners/${slug}/${path.split('/').map(encodeURIComponent).join('/')}`;
+
+  function say(text: string, kind: '' | 'error' | 'warn' = '') { bar.textContent = text; bar.dataset.kind = kind; }
+
+  /* --------------------------------------------------------------------- api */
+  async function api(path: string, init: RequestInit = {}) {
+    const res = await fetch(`/partners/api/admin/${path}`, {
+      credentials: 'same-origin', cache: 'no-store', ...init,
+      headers: { 'X-RAL-Admin': '1', ...(init.body && typeof init.body === 'string' ? { 'Content-Type': 'application/json' } : {}), ...(init.headers || {}) },
+    });
+    let data: any = null;
+    try { data = await res.json(); } catch { /* not json */ }
+    if (!res.ok) throw Object.assign(new Error(data?.error || `The server answered ${res.status}.`), { status: res.status, conflict: data?.conflict });
+    return data;
+  }
+
+  async function load() {
+    S = await api('state');
+    S.manifest.projects ||= [];
+    showSession(S.email);
+    if (!sel || !proj(sel)) sel = projects()[0]?.slug || '';
+    render();
+  }
+
+  // Applies a change to the access list and saves it. Undoes it on screen if the save fails.
+  async function change(note: string, fn: (m: Manifest) => void) {
+    if (busy) return false;
+    const before = structuredClone(S.manifest);
+    fn(S.manifest);
+    render();
+    busy = true;
+    say('Saving…');
+    try {
+      const r = await api('manifest', { method: 'PUT', body: JSON.stringify({ manifest: S.manifest, etag: S.etag, note }) });
+      S.etag = r.etag;
+      const a = r.access || {};
+      if (a.synced) say(`Saved. ${note}.`);
+      else if (a.reason === 'not-configured') say(`Saved. ${note}. Sign-in list isn’t connected yet, so anyone new also has to be added to the Cloudflare Access policy.`, 'warn');
+      else say(`Saved. ${note}. But the sign-in list didn’t update: ${a.reason}`, 'warn');
+      S.activity.unshift({ at: new Date().toISOString(), by: S.email, note });
+      return true;
+    } catch (e: any) {
+      S.manifest = before;
+      say(e.message, 'error');
+      if (e.conflict) await load().catch(() => {});
+      return false;
+    } finally { busy = false; render(); }
+  }
+
+  /* ----------------------------------------------------------------- uploads */
+  const SINGLE_MAX = 90 * 1024 * 1024, PART = 50 * 1024 * 1024;
+  async function upload(key: string, file: Blob, label: string) {
+    const type = file.type || '';
+    if (file.size <= SINGLE_MAX) {
+      say(`Uploading ${label}…`);
+      return api(`file?key=${encodeURIComponent(key)}`, { method: 'PUT', body: file, headers: type ? { 'Content-Type': type } : {} });
+    }
+    const { uploadId } = await api(`upload/create?key=${encodeURIComponent(key)}&type=${encodeURIComponent(type)}`, { method: 'POST' });
+    const q = `key=${encodeURIComponent(key)}&uploadId=${encodeURIComponent(uploadId)}`;
+    const parts = [];
+    const n = Math.ceil(file.size / PART);
+    try {
+      for (let i = 0; i < n; i++) {
+        say(`Uploading ${label}: ${Math.round((i / n) * 100)}%…`);
+        parts.push(await api(`upload/part?${q}&part=${i + 1}`, { method: 'PUT', body: file.slice(i * PART, (i + 1) * PART) }));
+      }
+      return await api(`upload/complete?${q}`, { method: 'POST', body: JSON.stringify({ parts }) });
+    } catch (e) {
+      api(`upload/abort?${q}`, { method: 'POST' }).catch(() => {});
+      throw e;
+    }
+  }
+  const remember = (slug: string, key: string, size: number) => {
+    const list = (S.files[slug] ||= []);
+    const at = list.findIndex((f) => f.key === key);
+    const info = { key, size, uploaded: new Date().toISOString() };
+    if (at >= 0) list[at] = info; else list.push(info);
+  };
+  const exists = (slug: string, path: string) => (S.files[slug] || []).some((f) => f.key === `${slug}/${path}`);
+
+  /* ------------------------------------------------------------------ render */
+  function render() {
+    document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
+    const scroll = window.scrollY;
+    view.replaceChildren(tab === 'people' ? people() : tab === 'projects' ? projectsView() : activity());
+    window.scrollTo(0, scroll);
+  }
+
+  const btn = (text: string, cls: string, on: () => void, disabled = false) => {
+    const b = el('button', cls, text) as HTMLButtonElement; b.type = 'button'; b.disabled = disabled || busy; b.addEventListener('click', on); return b;
+  };
+  const input = (label: string, value: string, type = 'text', on?: (v: string) => void, attrs: Record<string, string> = {}) => {
+    const l = el('label', 'f', label);
+    const i = el(type === 'textarea' ? 'textarea' : 'input') as HTMLInputElement;
+    if (type !== 'textarea') i.type = type;
+    i.value = value;
+    for (const [k, v] of Object.entries(attrs)) i.setAttribute(k, v);
+    if (on) i.addEventListener('change', () => on(i.value));
+    l.append(i);
+    return l;
+  };
+  const datalist = (id: string, values: string[]) => {
+    const d = el('datalist'); d.id = id;
+    for (const v of values) { const o = el('option'); o.value = v; d.append(o); }
+    return d;
+  };
+  const lastSignIn = (entry: string) => {
+    if (!S.access.users) return '';
+    if (entry.startsWith('@')) {
+      const n = S.access.users.filter((u) => u.email.endsWith(entry)).length;
+      return n ? `${n} signed in` : 'No one yet';
+    }
+    const u = S.access.users.find((x) => x.email === entry);
+    return u?.lastSignIn ? formatDate(u.lastSignIn.slice(0, 10)) : 'Never';
+  };
+
+  /* ------------------------------------------------------------------ people */
+  let filter = '';
+  function people() {
+    const root = el('div');
+    const ps = projects();
+
+    // Add a person
+    root.append(el('h2', '', 'Give someone access'));
+    root.append(el('p', 'hint', 'Enter a full email address, or @firm.com to let everyone at that firm in. Tick the projects they should see. They sign in at ralcompanies.com/partners with a code emailed to them.'));
+    const box = el('div', 'box');
+    const who = input('Email or @domain', '', 'email', undefined, { placeholder: 'jane@firm.com', autocomplete: 'off' });
+    const chips = el('div', 'chips');
+    for (const p of ps) {
+      const l = el('label'); const c = el('input') as HTMLInputElement; c.type = 'checkbox'; c.value = p.slug;
+      if (ps.length === 1) c.checked = true;
+      l.append(c, document.createTextNode(p.name)); chips.append(l);
+    }
+    if (!ps.length) chips.append(el('span', 'muted', 'Add a project first, under Projects and files.'));
+    const add = btn('Give access', 'b b--solid', async () => {
+      const e = norm((who.querySelector('input') as HTMLInputElement).value);
+      const slugs = [...chips.querySelectorAll<HTMLInputElement>('input:checked')].map((c) => c.value);
+      if (!isEntry(e)) return say('Enter a full email address (jane@firm.com) or a whole domain (@firm.com).', 'error');
+      if (!slugs.length) return say('Tick at least one project.', 'error');
+      const names = slugs.map((s) => proj(s)!.name);
+      await change(`Gave ${e} access to ${list(names)}`, (m) => {
+        for (const p of m.projects) if (slugs.includes(p.slug)) { p.partners ||= []; if (!p.partners.map(norm).includes(e)) p.partners.push(e); }
+      });
+    });
+    const row = el('div', 'row'); row.append(who, add);
+    const ph = el('p', 'hint', 'Projects:'); ph.style.margin = 'var(--s-3) 0 var(--s-1)';
+    box.append(row, ph, chips);
+    root.append(box);
+
+    // Everyone with access
+    root.append(el('h2', '', 'Partners'));
+    const map = new Map<string, string[]>();
+    for (const p of ps) for (const e of p.partners || []) { const k = norm(e); if (!map.has(k)) map.set(k, []); map.get(k)!.push(p.slug); }
+    const search = el('input') as HTMLInputElement; search.type = 'search'; search.placeholder = 'Search people'; search.value = filter;
+    search.addEventListener('input', () => { filter = search.value; tbody.replaceChildren(...rows()); });
+    const sl = el('label', 'f'); sl.append(search); sl.style.maxWidth = '24rem'; sl.style.marginBottom = 'var(--s-3)';
+    root.append(sl);
+    if (!map.size) root.append(el('p', 'meta', 'No partners yet.'));
+    const table = el('table'); const thead = el('thead'); const tbody = el('tbody');
+    const hr = el('tr'); for (const h of ['Person', 'Projects they can see', S.access.users ? 'Last sign-in' : '', '']) hr.append(el('th', '', h));
+    thead.append(hr); table.append(thead, tbody);
+    const rows = () => [...map.entries()].sort((a, b) => a[0].localeCompare(b[0])).filter(([e]) => !filter || e.includes(norm(filter))).map(([e, slugs]) => {
+      const tr = el('tr');
+      tr.append(el('td', 'who', e));
+      const td = el('td'); const c = el('div', 'chips');
+      for (const p of ps) {
+        const l = el('label'); const x = el('input') as HTMLInputElement; x.type = 'checkbox'; x.checked = slugs.includes(p.slug); x.disabled = busy;
+        x.addEventListener('change', () => change(x.checked ? `Gave ${e} access to ${p.name}` : `Removed ${e} from ${p.name}`, (m) => {
+          const t = m.projects.find((q) => q.slug === p.slug)!; t.partners ||= [];
+          t.partners = x.checked ? [...t.partners, e] : t.partners.filter((y) => norm(y) !== e);
+        }));
+        l.append(x, document.createTextNode(p.name)); c.append(l);
+      }
+      td.append(c); tr.append(td);
+      tr.append(el('td', 'meta', lastSignIn(e)));
+      const act = el('td');
+      act.append(btn('Remove from portal', 'lnk lnk--danger', async () => {
+        if (!confirm(`Remove ${e} from every project? ${e.startsWith('@') ? 'Everyone at that domain loses access, unless they’re also listed by name.' : 'They’ll be signed out and can’t sign back in.'}`)) return;
+        const ok = await change(`Removed ${e} from the portal`, (m) => { for (const p of m.projects) p.partners = (p.partners || []).filter((y) => norm(y) !== e); });
+        if (ok && !e.startsWith('@')) {
+          try {
+            const r = await api('revoke', { method: 'POST', body: JSON.stringify({ email: e }) });
+            if (r.revoked) say(`Removed ${e} and signed them out.`);
+          } catch { /* the list change already took effect */ }
+        }
+      }));
+      tr.append(act);
+      return tr;
+    });
+    tbody.append(...rows());
+    if (map.size) root.append(table);
+
+    // RAL staff
+    root.append(el('h2', '', 'RAL staff'));
+    root.append(el('p', 'hint', 'These addresses see every project without being added to each one. @ralcompanies.com means everyone with an RAL email.'));
+    root.append(entryList(S.manifest.admins || [], 'See every project', (e) => `Let ${e} see every project`, (e) => `Stopped ${e} seeing every project`, 'admins', true));
+    root.append(el('h3', '', 'Admins'));
+    root.append(el('p', 'hint', 'Admins can open this page. They need a full email address. ' + (S.managersFromSettings.length ? `Set in Cloudflare and not removable here: ${S.managersFromSettings.join(', ')}.` : '')));
+    root.append(entryList(S.manifest.managers || [], 'Admin', (e) => `Made ${e} an admin`, (e) => `Removed ${e} as an admin`, 'managers', false));
+    return root;
+  }
+
+  function entryList(values: string[], label: string, addNote: (e: string) => string, removeNote: (e: string) => string, key: 'admins' | 'managers', domains: boolean) {
+    const box = el('div', 'box');
+    const tags = el('div', 'chips');
+    for (const v of values) {
+      const t = el('span', 'tag', v);
+      const x = el('button', '', '×') as HTMLButtonElement; x.type = 'button'; x.disabled = busy; x.setAttribute('aria-label', `Remove ${v}`);
+      x.addEventListener('click', () => { if (confirm(`${removeNote(v)}?`)) change(removeNote(v), (m) => { m[key] = (m[key] || []).filter((y) => norm(y) !== norm(v)); }); });
+      t.append(x); tags.append(t);
+    }
+    if (!values.length) tags.append(el('span', 'muted', 'None.'));
+    const inp = input(label, '', 'email', undefined, { placeholder: domains ? 'name@ralcompanies.com or @ralcompanies.com' : 'name@ralcompanies.com' });
+    const add = btn('Add', 'b', () => {
+      const e = norm((inp.querySelector('input') as HTMLInputElement).value);
+      if (domains ? !isEntry(e) : !EMAIL.test(e)) return say(domains ? 'Enter an email address or @domain.' : 'Enter a full email address.', 'error');
+      if (values.map(norm).includes(e)) return say(`${e} is already on the list.`, 'warn');
+      change(addNote(e), (m) => { m[key] = [...(m[key] || []), e]; });
+    });
+    const row = el('div', 'row'); row.style.marginTop = 'var(--s-3)'; row.append(inp, add);
+    box.append(tags, row);
+    return box;
+  }
+
+  const list = (xs: string[]) => xs.length < 3 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')}, and ${xs[xs.length - 1]}`;
+
+  /* ---------------------------------------------------------------- projects */
+  function projectsView() {
+    const root = el('div', 'split');
+    const side = el('div');
+    const pl = el('div', 'plist');
+    for (const p of projects()) {
+      const b = el('button', '', p.name) as HTMLButtonElement; b.type = 'button';
+      b.setAttribute('aria-current', String(p.slug === sel));
+      b.append(el('span', 'meta', `${(p.items || []).length} items · ${(p.partners || []).length} partners`));
+      b.addEventListener('click', () => { sel = p.slug; render(); });
+      pl.append(b);
+    }
+    const nb = el('button', '', '+ New project') as HTMLButtonElement; nb.type = 'button';
+    nb.setAttribute('aria-current', String(sel === '__new'));
+    nb.addEventListener('click', () => { sel = '__new'; render(); });
+    pl.append(nb);
+    side.append(pl);
+    root.append(side);
+    const main = el('div');
+    if (sel === '__new' || !projects().length) main.append(newProject());
+    else if (proj(sel)) main.append(editProject(proj(sel)!));
+    root.append(main);
+    return root;
+  }
+
+  function newProject() {
+    const box = el('div');
+    box.append(el('h2', '', 'New project'));
+    box.append(el('p', 'hint', 'Partner projects don’t appear on the public website. The link name becomes the address, like ralcompanies.com/partners/crozet-va/, and can’t be changed later.'));
+    const name = input('Name', '', 'text', undefined, { placeholder: 'Crozet, VA' });
+    const slug = input('Link name', '', 'text', undefined, { placeholder: 'crozet-va' });
+    const nameI = name.querySelector('input')!, slugI = slug.querySelector('input')!;
+    let touched = false;
+    nameI.addEventListener('input', () => { if (!touched) slugI.value = slugify(nameI.value); });
+    slugI.addEventListener('input', () => { touched = true; });
+    const loc = input('Location', '', 'text', undefined, { placeholder: 'Albemarle County, Virginia' });
+    const sum = input('One-line summary', '', 'textarea');
+    const go = btn('Create project', 'b b--solid', async () => {
+      const n = nameI.value.trim(), s = slugify(slugI.value);
+      if (!n) return say('Give the project a name.', 'error');
+      if (!s || ['api', 'project', 'admin'].includes(s)) return say('Pick a different link name.', 'error');
+      if (proj(s)) return say(`A project already uses the link name “${s}”.`, 'error');
+      const ok = await change(`Created project ${n}`, (m) => {
+        m.projects.push({ slug: s, name: n, location: (loc.querySelector('input') as HTMLInputElement).value.trim() || undefined, summary: (sum.querySelector('textarea') as HTMLTextAreaElement).value.trim() || undefined, partners: [], items: [] });
+      });
+      if (ok) { sel = s; render(); }
+    });
+    const g = el('div', 'igrid');
+    name.classList.add('wide'); slug.classList.add('wide'); loc.classList.add('wide'); sum.classList.add('wide');
+    g.append(name, slug, loc, sum);
+    box.append(g, el('p', '', ''), go);
+    return box;
+  }
+
+  function editProject(p: Project) {
+    const root = el('div');
+    const items = (p.items ||= []);
+    const set = (note: string, fn: (t: Project) => void) => change(note, (m) => fn(m.projects.find((q) => q.slug === p.slug)!));
+
+    // Details
+    root.append(el('h2', '', p.name));
+    const g = el('div', 'igrid');
+    const name = input('Name', p.name, 'text', (v) => v.trim() && set(`Renamed ${p.name} to ${v.trim()}`, (t) => { t.name = v.trim(); }));
+    const loc = input('Location', p.location || '', 'text', (v) => set(`Updated the location of ${p.name}`, (t) => { t.location = v.trim() || undefined; }));
+    const sum = input('One-line summary', p.summary || '', 'textarea', (v) => set(`Updated the summary of ${p.name}`, (t) => { t.summary = v.trim() || undefined; }));
+    sum.classList.add('wide');
+    g.append(name, loc, sum);
+    root.append(g);
+    const link = el('p', 'hint'); link.style.marginTop = 'var(--s-2)';
+    const a = el('a', '', `ralcompanies.com/partners/${p.slug}/`) as HTMLAnchorElement; a.href = `/partners/${p.slug}/`; a.target = '_blank'; a.style.borderBottom = '1px solid currentColor';
+    link.append('Partners see it at ', a, '. Changes save as soon as you leave a field.');
+    root.append(link);
+
+    // People on this project
+    root.append(el('h2', '', 'Who can see it'));
+    const tags = el('div', 'chips');
+    for (const e of p.partners || []) {
+      const t = el('span', 'tag', e);
+      const x = el('button', '', '×') as HTMLButtonElement; x.type = 'button'; x.disabled = busy; x.setAttribute('aria-label', `Remove ${e}`);
+      x.addEventListener('click', () => set(`Removed ${e} from ${p.name}`, (t2) => { t2.partners = (t2.partners || []).filter((y) => norm(y) !== norm(e)); }));
+      t.append(x); tags.append(t);
+    }
+    if (!(p.partners || []).length) tags.append(el('span', 'muted', 'No partners yet. RAL staff listed under People still see it.'));
+    const inp = input('Add a person', '', 'email', undefined, { placeholder: 'jane@firm.com or @firm.com' });
+    const add = btn('Add', 'b', () => {
+      const e = norm((inp.querySelector('input') as HTMLInputElement).value);
+      if (!isEntry(e)) return say('Enter a full email address (jane@firm.com) or a whole domain (@firm.com).', 'error');
+      if ((p.partners || []).map(norm).includes(e)) return say(`${e} already has access.`, 'warn');
+      set(`Gave ${e} access to ${p.name}`, (t) => { t.partners = [...(t.partners || []), e]; });
+    });
+    const row = el('div', 'row'); row.style.marginTop = 'var(--s-3)'; row.append(inp, add);
+    root.append(tags, row);
+
+    // Upload
+    const folders = [...new Set(items.map((i) => i.folder || '').filter(Boolean))];
+    root.append(el('h2', '', 'Add files'));
+    root.append(el('p', 'hint', 'Files show in the order listed below. A folder is a heading on the project page, like “Due diligence”. Uploading a file with the same name in the same folder replaces it.'));
+    const ub = el('div', 'box');
+    const folder = input('Folder (optional)', '', 'text', undefined, { list: 'adm-folders', placeholder: 'Due diligence' });
+    const kind = input('Type label (optional)', '', 'text', undefined, { list: 'adm-kinds', placeholder: 'Survey' });
+    const pick = el('input') as HTMLInputElement; pick.type = 'file'; pick.multiple = true; pick.hidden = true;
+    const up = btn('Choose files and upload', 'b b--solid', () => pick.click());
+    pick.addEventListener('change', async () => {
+      const files = [...(pick.files || [])]; pick.value = '';
+      if (!files.length) return;
+      const f = seg((folder.querySelector('input') as HTMLInputElement).value.trim());
+      const k = (kind.querySelector('input') as HTMLInputElement).value.trim();
+      const done: { path: string; title: string; replaced: boolean }[] = [];
+      busy = true; render();
+      try {
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          const path = (f ? `${f}/` : '') + seg(file.name);
+          const replaced = exists(p.slug, path);
+          if (replaced && !confirm(`“${path}” is already on ${p.name}. Replace it?`)) continue;
+          const r = await upload(`${p.slug}/${path}`, file, `${file.name} (${i + 1} of ${files.length})`);
+          remember(p.slug, `${p.slug}/${path}`, r.size);
+          done.push({ path, title: file.name.replace(/\.[^.]+$/, ''), replaced });
+        }
+      } catch (e: any) { say(`Upload stopped: ${e.message}`, 'error'); }
+      busy = false;
+      if (done.length) {
+        await set(`Uploaded ${done.length === 1 ? done[0].path : `${done.length} files`} to ${p.name}`, (t) => {
+          t.items ||= [];
+          for (const d of done) {
+            const it = t.items.find((x) => x.path === d.path);
+            if (it) it.updated = today();
+            else t.items.push({ title: d.title, path: d.path, ...(f ? { folder: f } : {}), ...(k ? { kind: k } : {}), updated: today() });
+          }
+        });
+      } else render();
+    });
+    const urow = el('div', 'row'); urow.append(folder, kind, up, pick);
+    ub.append(urow);
+
+    // Interactive page (a Claude artifact): one HTML file, or a folder with index.html
+    const pageRow = el('div', 'row'); pageRow.style.marginTop = 'var(--s-4)';
+    const ptitle = input('Interactive page title', '', 'text', undefined, { placeholder: 'Master plan' });
+    const pfile = el('input') as HTMLInputElement; pfile.type = 'file'; pfile.accept = '.html,.htm'; pfile.hidden = true;
+    const pdir = el('input') as HTMLInputElement; pdir.type = 'file'; pdir.hidden = true; pdir.setAttribute('webkitdirectory', '');
+    const uploadPage = async (list: { file: File; rel: string }[]) => {
+      const title = (ptitle.querySelector('input') as HTMLInputElement).value.trim();
+      if (!title) return say('Give the interactive page a title first.', 'error');
+      if (!list.some((x) => x.rel === 'index.html')) return say('The folder needs an index.html at its top level.', 'error');
+      const dir = slugify(title) || 'page';
+      const path = `${dir}/`;
+      if (items.some((x) => x.path === path) && !confirm(`${p.name} already has an interactive page at “${path}”. Replace it?`)) return;
+      busy = true; render();
+      try {
+        for (let i = 0; i < list.length; i++) {
+          const key = `${p.slug}/${dir}/${list[i].rel.split('/').map(seg).join('/')}`;
+          const r = await upload(key, list[i].file, `${list[i].rel} (${i + 1} of ${list.length})`);
+          remember(p.slug, key, r.size);
+        }
+      } catch (e: any) { busy = false; say(`Upload stopped: ${e.message}`, 'error'); render(); return; }
+      busy = false;
+      await set(`Posted the interactive page ${title} to ${p.name}`, (t) => {
+        t.items ||= [];
+        const it = t.items.find((x) => x.path === path);
+        if (it) { it.updated = today(); it.title = title; }
+        else t.items.push({ title, path, kind: 'Interactive page', updated: today() });
+      });
+    };
+    pfile.addEventListener('change', () => { const f = pfile.files?.[0]; pfile.value = ''; if (f) uploadPage([{ file: f, rel: 'index.html' }]); });
+    pdir.addEventListener('change', () => {
+      const fs = [...(pdir.files || [])]; pdir.value = '';
+      const rels = fs.map((f) => ({ file: f, rel: (f.webkitRelativePath || f.name).split('/').slice(1).join('/') })).filter((x) => x.rel && !x.rel.split('/').some((s) => s.startsWith('.')));
+      if (rels.length) uploadPage(rels);
+    });
+    pageRow.append(ptitle, btn('Upload HTML file', 'b', () => pfile.click()), btn('Upload folder', 'b', () => pdir.click()), pfile, pdir);
+    ub.append(pageRow, el('p', 'hint', 'Interactive pages (Claude artifacts) open in the browser and can’t be downloaded. Artifacts that pull live data only show what was built into them.'));
+    root.append(ub, datalist('adm-folders', folders), datalist('adm-kinds', [...new Set(projects().flatMap((q) => (q.items || []).map((i) => i.kind || '')).filter(Boolean))]));
+
+    // Item list
+    root.append(el('h2', '', `On the project page (${items.length})`));
+    if (!items.length) root.append(el('p', 'meta', 'Nothing posted yet.'));
+    const ul = el('ul', 'items');
+    items.forEach((it, idx) => {
+      const li = el('li');
+      const mv = el('div', 'mv');
+      mv.append(btn('▲', '', () => set(`Reordered files on ${p.name}`, (t) => { const a2 = t.items!; [a2[idx - 1], a2[idx]] = [a2[idx], a2[idx - 1]]; }), idx === 0));
+      mv.append(btn('▼', '', () => set(`Reordered files on ${p.name}`, (t) => { const a2 = t.items!; [a2[idx + 1], a2[idx]] = [a2[idx], a2[idx + 1]]; }), idx === items.length - 1));
+      (mv.children[0] as HTMLElement).setAttribute('aria-label', `Move ${it.title} up`);
+      (mv.children[1] as HTMLElement).setAttribute('aria-label', `Move ${it.title} down`);
+      const body = el('div');
+      const g2 = el('div', 'igrid');
+      const field = (label: string, k: keyof Item, type = 'text', attrs: Record<string, string> = {}) =>
+        input(label, String(it[k] || ''), type, (v) => {
+          if (k === 'title' && !v.trim()) return say('A file needs a title.', 'error');
+          set(`Edited “${it.title}” on ${p.name}`, (t) => { const x = t.items!.find((y) => y.path === it.path)!; (x as any)[k] = v.trim() || undefined; });
+        }, attrs);
+      const t1 = field('Title', 'title'); t1.classList.add('wide');
+      g2.append(t1, field('Folder', 'folder', 'text', { list: 'adm-folders' }), field('Type label', 'kind', 'text', { list: 'adm-kinds' }));
+      const d1 = field('Description', 'description'); d1.classList.add('wide');
+      g2.append(d1, field('Updated', 'updated', 'date'));
+      body.append(g2);
+      const foot = el('div', 'ifoot');
+      const isPage = it.path.endsWith('/');
+      const info = isPage ? (S.files[p.slug] || []).filter((f) => f.key.startsWith(`${p.slug}/${it.path}`)) : (S.files[p.slug] || []).filter((f) => f.key === `${p.slug}/${it.path}`);
+      const sz = info.reduce((n, f) => n + f.size, 0);
+      foot.append(el('code', '', it.path));
+      foot.append(el('span', '', !info.length ? 'Missing from storage' : isPage ? `Interactive page · ${info.length} files · ${fmtSize(sz)}` : fmtSize(sz)));
+      const open = el('a', '', 'Open') as HTMLAnchorElement; open.href = fileUrl(p.slug, it.path); open.target = '_blank'; open.style.borderBottom = '1px solid currentColor';
+      foot.append(open);
+      if (!isPage) {
+        const rp = el('input') as HTMLInputElement; rp.type = 'file'; rp.hidden = true;
+        rp.addEventListener('change', async () => {
+          const file = rp.files?.[0]; rp.value = ''; if (!file) return;
+          const dir = it.path.includes('/') ? it.path.slice(0, it.path.lastIndexOf('/') + 1) : '';
+          const np = dir + seg(file.name);
+          if (np !== it.path && items.some((x) => x.path === np)) return say(`Another file on ${p.name} is already called ${file.name}.`, 'error');
+          busy = true; render();
+          try {
+            const r = await upload(`${p.slug}/${np}`, file, file.name);
+            remember(p.slug, `${p.slug}/${np}`, r.size);
+          } catch (e: any) { busy = false; say(`Upload stopped: ${e.message}`, 'error'); render(); return; }
+          busy = false;
+          const ok = await set(`Replaced “${it.title}” on ${p.name}`, (t) => { const x = t.items!.find((y) => y.path === it.path)!; x.path = np; x.updated = today(); });
+          if (ok && np !== it.path) {
+            await api(`file?key=${encodeURIComponent(`${p.slug}/${it.path}`)}`, { method: 'DELETE' }).catch(() => {});
+            S.files[p.slug] = (S.files[p.slug] || []).filter((f) => f.key !== `${p.slug}/${it.path}`); render();
+          }
+        });
+        foot.append(btn('Replace file', 'lnk', () => rp.click()), rp);
+      }
+      foot.append(btn('Remove', 'lnk lnk--danger', async () => {
+        if (!confirm(`Remove “${it.title}” from ${p.name}? Partners stop seeing it and the file is deleted.`)) return;
+        const ok = await set(`Removed “${it.title}” from ${p.name}`, (t) => { t.items = t.items!.filter((y) => y.path !== it.path); });
+        if (!ok) return;
+        const k = `${p.slug}/${it.path}`;
+        try {
+          await api(isPage ? `folder?prefix=${encodeURIComponent(k)}` : `file?key=${encodeURIComponent(k)}`, { method: 'DELETE' });
+          S.files[p.slug] = (S.files[p.slug] || []).filter((f) => isPage ? !f.key.startsWith(k) : f.key !== k); render();
+        } catch (e: any) { say(`Removed from the page, but the file wasn’t deleted: ${e.message}`, 'warn'); }
+      }));
+      body.append(foot);
+      li.append(mv, body);
+      ul.append(li);
+    });
+    root.append(ul);
+
+    // Files in storage that aren't listed
+    const listed = (key: string) => items.some((it) => it.path.endsWith('/') ? key.startsWith(`${p.slug}/${it.path}`) : key === `${p.slug}/${it.path}`);
+    const loose = (S.files[p.slug] || []).filter((f) => !listed(f.key));
+    if (loose.length) {
+      root.append(el('h2', '', 'In storage but not shown'));
+      root.append(el('p', 'hint', 'These files are uploaded but partners can’t see them. Show them on the page, or delete them.'));
+      const t = el('table'); const tb = el('tbody');
+      for (const f of loose) {
+        const path = f.key.slice(p.slug.length + 1);
+        const tr = el('tr');
+        tr.append(el('td', '', path), el('td', 'meta', fmtSize(f.size)));
+        const td = el('td'); td.style.display = 'flex'; td.style.gap = 'var(--s-3)';
+        td.append(btn('Show on page', 'lnk', () => set(`Showed ${path} on ${p.name}`, (t2) => {
+          const parts = path.split('/');
+          t2.items = [...(t2.items || []), { title: parts[parts.length - 1].replace(/\.[^.]+$/, ''), path, ...(parts.length > 1 ? { folder: parts[0] } : {}), updated: f.uploaded.slice(0, 10) }];
+        })), btn('Delete', 'lnk lnk--danger', async () => {
+          if (!confirm(`Delete ${path}? This can’t be undone.`)) return;
+          try { await api(`file?key=${encodeURIComponent(f.key)}`, { method: 'DELETE' }); S.files[p.slug] = S.files[p.slug].filter((x) => x.key !== f.key); say(`Deleted ${path}.`); render(); }
+          catch (e: any) { say(e.message, 'error'); }
+        }));
+        tr.append(td); tb.append(tr);
+      }
+      t.append(tb); root.append(t);
+    }
+
+    // Delete project
+    root.append(el('h2', '', 'Delete project'));
+    root.append(el('p', 'hint', 'Removes the project and everyone’s access to it, and deletes its files.'));
+    root.append(btn(`Delete ${p.name}`, 'b b--danger', async () => {
+      const typed = prompt(`This deletes ${p.name} and all ${(S.files[p.slug] || []).length} of its files. Type the link name (${p.slug}) to confirm.`);
+      if (typed !== p.slug) return;
+      const ok = await change(`Deleted project ${p.name}`, (m) => { m.projects = m.projects.filter((q) => q.slug !== p.slug); });
+      if (!ok) return;
+      try { await api(`folder?prefix=${encodeURIComponent(`${p.slug}/`)}`, { method: 'DELETE' }); delete S.files[p.slug]; } catch (e: any) { say(`Project removed, but some files weren’t deleted: ${e.message}`, 'warn'); }
+      sel = projects()[0]?.slug || ''; render();
+    }));
+    return root;
+  }
+
+  /* ---------------------------------------------------------------- activity */
+  function activity() {
+    const root = el('div');
+    root.append(el('h2', '', 'Recent changes'));
+    if (!S.activity.length) root.append(el('p', 'meta', 'No changes yet.'));
+    const ul = el('ul', 'act-list');
+    for (const a of S.activity.slice(0, 100)) {
+      const li = el('li');
+      li.append(el('span', 'meta', new Date(a.at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })), el('span', 'meta', a.by), el('span', '', a.note));
+      ul.append(li);
+    }
+    root.append(ul);
+    root.append(el('h2', '', 'Undo'));
+    root.append(el('p', 'hint', 'A copy of the access list is kept before every change. Restoring one puts back who had access and what was listed at that time. It doesn’t bring back deleted files.'));
+    const t = el('table'); const tb = el('tbody');
+    for (const k of S.backups.slice(0, 15)) {
+      const when = k.slice(19, -5);
+      const d = new Date(when);
+      const tr = el('tr');
+      tr.append(el('td', '', Number.isNaN(d.getTime()) ? when : `Before the change at ${d.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}`));
+      const td = el('td');
+      td.append(btn('Restore', 'lnk', async () => {
+        if (!confirm('Restore the access list to how it was before this change?')) return;
+        try { const r = await api('restore', { method: 'POST', body: JSON.stringify({ key: k }) }); say(r.access?.synced === false && r.access?.reason !== 'not-configured' ? `Restored, but the sign-in list didn’t update: ${r.access.reason}` : 'Restored.'); await load(); }
+        catch (e: any) { say(e.message, 'error'); }
+      }));
+      tr.append(td); tb.append(tr);
+    }
+    t.append(tb);
+    if (S.backups.length) root.append(t); else root.append(el('p', 'meta', 'No copies yet.'));
+    return root;
+  }
+
+  /* -------------------------------------------------------------------- boot */
+  document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab!; render(); }));
+  window.addEventListener('beforeunload', (e) => { if (busy) e.preventDefault(); });
+  try { await load(); }
+  catch (e: any) { view.replaceChildren(el('p', 'meta', e.status === 403 ? 'This page is for Partner Portal admins.' : `The admin page couldn’t load: ${e.message}`)); }
+</script>

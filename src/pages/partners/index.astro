@@ -6,6 +6,7 @@ import PartnerSession from '../../components/PartnerSession.astro';
 <Base title="Partner Portal" description="RAL Companies Partner Portal." noindex>
   <PageIntro eyebrow="Partner Portal" title="Your projects." lede="Plans, documents, and models RAL has shared with you.">
     <PartnerSession />
+    <p class="meta padmin" data-admin-link hidden><a href="/partners/admin/">Manage people and files</a></p>
   </PageIntro>
   <section class="wrap plist-wrap" aria-labelledby="plist-h">
     <div class="strip"><h2 id="plist-h" class="label">Projects</h2></div>
@@ -14,6 +15,8 @@ import PartnerSession from '../../components/PartnerSession.astro';
   </section>
 </Base>
 <style>
+  .padmin { margin-top: var(--s-2); }
+  .padmin a { border-bottom: 1px solid currentColor; }
   .plist-wrap { padding-bottom: var(--section); }
   .plist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-5) var(--gutter); }
   .plist :global(a) { display: grid; gap: var(--s-1); align-content: start; border-top: 1px solid var(--ink); padding-top: var(--s-3); height: 100%; }
@@ -31,6 +34,7 @@ import PartnerSession from '../../components/PartnerSession.astro';
     state.textContent = 'The Partner Portal couldn’t load. Refresh the page, or email partners@ralcompanies.com.';
   } else {
     showSession(data.email);
+    if (data.manager) (document.querySelector('[data-admin-link]') as HTMLElement).hidden = false;
     if (!data.projects.length) {
       state.textContent = 'No projects have been shared with this email yet. If you expected to see one, email partners@ralcompanies.com.';
     } else {

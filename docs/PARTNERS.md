@@ -16,6 +16,48 @@
 
 On `*.pages.dev` previews, the Partner Portal answers "Sign in" and shows nothing, because Access only runs on www.ralcompanies.com.
 
+## The admin page (`/partners/admin/`)
+
+Admins manage the portal at www.ralcompanies.com/partners/admin/ without touching code or R2. Admins also see a "Manage people and files" link on the portal home.
+
+- **People:** give someone access to one or more projects, tick or untick projects per person, remove someone from the portal entirely (which also signs them out), and edit the RAL staff who see every project and the list of admins.
+- **Projects and files:** create, rename, and delete projects; add or remove people per project; upload files (into a folder heading, with an optional type label), replace a file, edit titles, descriptions, and dates, reorder, and remove; upload a Claude artifact as an interactive page (one HTML file, or a folder with `index.html`); and see files that are in R2 but not shown on the page.
+- **Activity:** who changed what and when, plus "Undo": a copy of `_partners.json` is saved to `_backups/` before every change and any of the last 15 can be restored. Restoring doesn't bring back deleted files.
+
+Every change saves right away. If two admins edit at the same moment, the second save is refused with a message to reload, so nobody overwrites the other.
+
+**Who's an admin:** the emails in `managers` in `_partners.json` plus the `PARTNER_MANAGERS` Pages variable (comma-separated, full addresses only). Use the variable for the first admins; admins can add more on the page. An admin can't remove themselves, and people in `PARTNER_MANAGERS` can only be removed in Cloudflare. Being an admin and being in `admins` (sees every project) are separate.
+
+Files up to 90 MB upload in one go. Bigger files upload in 50 MB parts automatically, so there's no practical size cap.
+
+The code is `functions-lib/partners-admin.js` (API, under `/partners/api/admin/`) and `src/pages/partners/admin.astro` (page). Changes must come from the site's own pages: the API requires an `X-RAL-Admin` header and a same-site `Origin`.
+
+### Trying changes on a preview link
+
+Cloudflare Access only runs on www.ralcompanies.com, so on a `*.pages.dev` preview the portal can't sign anyone in. Test mode fills that gap. In Pages > Settings, under the **Preview** environment only:
+
+1. Bindings: R2 bucket `PARTNER_FILES` → a separate test bucket (for example `ral-partners-test`, created in R2 first). Never the real `ral-partners`.
+2. Variables: `PREVIEW_PARTNER_EMAIL` = the email to act as (for example your own), and `PARTNER_MANAGERS` = that same email.
+
+Then open the PR's preview link, enter the preview password, and go to `/partners/admin/`. Everyone who knows the preview password acts as that email, which is why it must be a test bucket. Test mode only runs on `*.pages.dev` with the preview password set, and never on www.
+
+### Keeping the sign-in list in step (optional, recommended)
+
+Without this, the admin page controls what each person sees, but a brand-new outside partner also has to be added to the Access policy by hand before they can sign in. With it, every save rewrites the "Partners" Access policy's Include rules from the list (every partner email and domain, `admins`, and admins), and "Remove from portal" also ends their Access session and frees their seat.
+
+Set these in Pages > Settings > Variables and secrets (Production), then redeploy:
+
+| Name | Type | Value |
+| --- | --- | --- |
+| `PARTNER_MANAGERS` | Text | Admin emails, comma-separated |
+| `CF_API_TOKEN` | Secret | An API token with Access: Apps and Policies Edit, and Access: Organizations, Identity Providers, and Groups Edit (the "claude-ral-website" token qualifies) |
+| `CF_ACCOUNT_ID` | Text | The Cloudflare account ID |
+| `ACCESS_POLICY_ID` | Text | The "Partners" policy's ID (Zero Trust > Access > Policies, or the application's policy) |
+| `ACCESS_APP_ID` | Text | The "RAL partners" application's ID. Only needed if the policy is attached to the app rather than reusable. |
+| `ACCESS_ALWAYS_ALLOW` | Text | Optional. Emails or @domains that must always be able to sign in even if they're on no list. |
+
+Once this is on, the admin page owns the policy's Include list. Anything added to it by hand in the dashboard is replaced on the next save, unless it's also in `ACCESS_ALWAYS_ALLOW`.
+
 ## The access list (`_partners.json`)
 
 ```json
@@ -40,8 +82,9 @@ On `*.pages.dev` previews, the Partner Portal answers "Sign in" and shows nothin
 ```
 
 - `admins` see every project.
+- `managers` can use the admin page (full addresses only).
 - `partners` takes full addresses or a whole domain (`@lenderbank.com`).
-- `slug` is the folder name in R2 and the URL: `/partners/crozet-va/`. `api` and `project` are reserved.
+- `slug` is the folder name in R2 and the URL: `/partners/crozet-va/`. Lowercase letters, numbers, and dashes. `api`, `project`, and `admin` are reserved.
 - `path` is relative to the project folder and matches the R2 key exactly, spaces included. A path ending in `/` is an interactive page (an artifact) and serves that folder's `index.html`. Any other path is a file.
 - `folder` groups items under a heading on the project page. Leave it out for items that sit at the top. It's only a label, so it doesn't have to match the R2 folder, though keeping them the same makes things easier to find.
 - Items show in the order listed, grouped by `folder` in the order each folder first appears.
