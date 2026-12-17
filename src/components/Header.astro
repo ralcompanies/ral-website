@@ -10,6 +10,8 @@ const nav = [
   { href: '/press/', label: 'Press' },
   { href: '/contact/', label: 'Contact' },
 ];
+// Partner sign-in (see docs/PARTNERS.md). Kept apart from the main nav.
+const partner = { href: '/partners/', label: 'Partner login' };
 const path = Astro.url.pathname;
 ---
 <header class:list={['hdr', overlay && 'hdr--overlay']} data-header>
@@ -18,6 +20,7 @@ const path = Astro.url.pathname;
     <nav class="hdr__nav" aria-label="Main">
       <ul>
         {nav.map((n) => <li><a href={n.href} aria-current={path.startsWith(n.href) ? 'page' : undefined}>{n.label}</a></li>)}
+        <li class="hdr__partner"><a href={partner.href} aria-current={path.startsWith(partner.href) ? 'page' : undefined}>{partner.label}</a></li>
       </ul>
     </nav>
     <button class="hdr__toggle" type="button" aria-expanded="false" aria-controls="menu" data-menu-toggle>
@@ -29,6 +32,7 @@ const path = Astro.url.pathname;
       <ul class="menu__nav">
         {nav.map((n) => <li><a href={n.href}>{n.label}</a></li>)}
       </ul>
+      <p class="menu__partner"><a href={partner.href}>{partner.label}</a></p>
       <div class="menu__foot meta">
         {c.offices?.filter((o) => o.primary).map((o) => <p>{o.lines.join(', ')}{o.phone && <><br/>{o.phone}</>}</p>)}
         <p>{c.contacts?.[0]?.email}</p>
@@ -50,6 +54,8 @@ const path = Astro.url.pathname;
   .hdr__logo :global(svg) { width: 100%; height: auto; display: block; }
   .hdr__nav ul { display: flex; gap: clamp(1.5rem, 3vw, 2.75rem); list-style: none; margin: 0; padding: 0; }
   .hdr__nav a { font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; padding-block: 0.5rem; background: linear-gradient(currentColor, currentColor) left bottom / 0 1px no-repeat; transition: background-size 0.35s var(--ease); }
+  .hdr__partner { padding-left: clamp(1.5rem, 3vw, 2.75rem); border-left: 1px solid currentColor; opacity: 0.75; }
+  .hdr__partner:hover, .hdr__partner:has(a[aria-current]) { opacity: 1; }
   .hdr__nav a:hover, .hdr__nav a[aria-current='page'] { background-size: 100% 1px; }
   .hdr__toggle { display: none; width: 2.75rem; height: 2.75rem; margin-right: -0.6rem; border: 0; background: none; color: inherit; cursor: pointer; }
   .bars, .bars::before { display: block; width: 1.5rem; height: 1px; background: currentColor; margin-inline: auto; position: relative; transition: transform 0.3s; }
@@ -59,6 +65,8 @@ const path = Astro.url.pathname;
   .menu__in { display: flex; flex-direction: column; justify-content: space-between; min-height: calc(100% - 2rem); padding-block: 2rem 3rem; }
   .menu__nav { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
   .menu__nav a { font-family: var(--font-display); font-size: clamp(2.25rem, 9vw, 3.25rem); line-height: 1.25; }
+  .menu__partner { margin-top: var(--s-4); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
+  .menu__partner a { border-bottom: 1px solid currentColor; padding-bottom: 0.15em; }
   .menu__foot { margin-top: 3rem; color: var(--on-dark-2); }
   :global(html.menu-open) .hdr { color: var(--on-dark); background: transparent; border-bottom-color: transparent; }
   :global(html.menu-open) .hdr::before { opacity: 0; }

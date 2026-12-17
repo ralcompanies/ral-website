@@ -1,0 +1,12 @@
+---
+// "Signed in as … · Sign out". Filled in by the page script once the session loads.
+---
+<p class="psess meta" data-partner-session hidden>
+  Signed in as <span data-partner-email></span>
+  <span aria-hidden="true">·</span>
+  <a class="psess__out" href="/cdn-cgi/access/logout">Sign out</a>
+</p>
+<style>
+  .psess { margin-top: var(--s-4); display: flex; flex-wrap: wrap; gap: 0.4em; }
+  .psess__out { border-bottom: 1px solid currentColor; }
+</style>
