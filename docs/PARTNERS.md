@@ -30,7 +30,9 @@ On `*.pages.dev` previews, the partner area answers "Sign in" and shows nothing,
       "partners": ["jane@firm.com", "@lenderbank.com"],
       "items": [
         { "title": "Crozet New Town master plan", "path": "master-plan/", "kind": "Interactive plan",
-          "updated": "2026-12-16", "description": "One line shown on the project page." }
+          "updated": "2026-12-16", "description": "One line shown on the project page." },
+        { "title": "ALTA survey", "path": "due-diligence/ALTA Survey.pdf", "kind": "Survey",
+          "folder": "Due diligence", "updated": "2026-12-10" }
       ]
     }
   ]
@@ -40,7 +42,15 @@ On `*.pages.dev` previews, the partner area answers "Sign in" and shows nothing,
 - `admins` see every project.
 - `partners` takes full addresses or a whole domain (`@lenderbank.com`).
 - `slug` is the folder name in R2 and the URL: `/partners/crozet-va/`. `api` and `project` are reserved.
-- `path` is relative to the project folder. A path ending in `/` serves that folder's `index.html`.
+- `path` is relative to the project folder and matches the R2 key exactly, spaces included. A path ending in `/` is an interactive page (an artifact) and serves that folder's `index.html`. Any other path is a file.
+- `folder` groups items under a heading on the project page. Leave it out for items that sit at the top. It's only a label, so it doesn't have to match the R2 folder, though keeping them the same makes things easier to find.
+- Items show in the order listed, grouped by `folder` in the order each folder first appears.
+
+## Downloads
+
+Each file gets Download, plus Open for PDFs, images, and text files, which open in a new tab. Partners can tick files and use Download selected, use Download folder on any folder heading, or use Download all. One file downloads as is; more than one is zipped in the partner's browser, so the size of a zip isn't capped by the site. Download all keeps the folder structure inside the zip. The page shows each file's size, read from R2.
+
+Interactive pages (paths ending in `/`) get Open only. They have no checkbox, they're left out of every zip, and the site refuses `?download` for them and for any file inside them. A partner can still save what their browser displays, so don't post a model you can't have leave the building.
 - Changes take effect on the partner's next page load. No redeploy needed.
 
 ## Adding things
@@ -48,6 +58,8 @@ On `*.pages.dev` previews, the partner area answers "Sign in" and shows nothing,
 **A new partner on an existing project:** add their email to that project's `partners`. If they aren't yet allowed by the Access policy, add them there too (step 4 below).
 
 **A new artifact:** upload its folder to `<slug>/<name>/` in R2 and add an entry to the project's `items`. Artifacts that load their own files with relative paths (`fetch('project.json')`) work as is.
+
+**A shared file:** upload it to `<slug>/<folder>/<file name>` in R2 and add an entry with its `path`, `title`, and `folder`. The file name is what partners get when they download it.
 
 **A new project:** pick a slug, upload files under `<slug>/`, and add a project entry.
 

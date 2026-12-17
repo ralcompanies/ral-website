@@ -1,6 +1,9 @@
 ---
 // One shell for every partner project. The middleware serves it at
 // /partners/<slug>/ after checking access; the script reads the slug from the URL.
+// Files can sit in folders and be downloaded one at a time, by folder, by
+// selection, or all at once (zipped in the browser). Interactive pages
+// (Claude artifacts) open only and are never downloadable.
 import Base from '../../layouts/Base.astro';
 import PartnerSession from '../../components/PartnerSession.astro';
 ---
@@ -12,9 +15,16 @@ import PartnerSession from '../../components/PartnerSession.astro';
     <PartnerSession />
   </header>
   <section class="wrap items-wrap" aria-labelledby="items-h">
-    <div class="strip"><h2 id="items-h" class="label">Documents and models</h2></div>
+    <div class="strip">
+      <h2 id="items-h" class="label">Documents and models</h2>
+      <div class="tools" data-tools hidden>
+        <button type="button" class="tbtn" data-dl-selected disabled>Download selected</button>
+        <button type="button" class="tbtn tbtn--solid" data-dl-all>Download all</button>
+      </div>
+    </div>
+    <p class="meta status" data-status role="status" aria-live="polite"></p>
     <p class="meta" data-state>Loading…</p>
-    <ul class="items" data-list hidden></ul>
+    <div data-list hidden></div>
   </section>
 </Base>
 <style>
@@ -24,18 +34,48 @@ import PartnerSession from '../../components/PartnerSession.astro';
   .pintro__title { max-width: 18ch; }
   .pintro__lede { margin-top: var(--s-4); }
   .items-wrap { padding-bottom: var(--section); }
-  .items { list-style: none; margin: 0; padding: 0; }
-  .items :global(li) { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; gap: var(--s-2) var(--gutter); align-items: baseline; border-top: 1px solid var(--rule); padding-block: var(--s-3); }
-  .items :global(li:last-child) { border-bottom: 1px solid var(--rule); }
-  .items :global(.items__kind) { color: var(--graphite); margin-bottom: 0.35rem; }
-  .items :global(.link) { white-space: nowrap; justify-self: start; }
-  @media (max-width: 800px) { .items :global(li) { grid-template-columns: 1fr; } }
+  .strip { align-items: center; flex-wrap: wrap; }
+  .tools { display: flex; gap: var(--s-1); flex-wrap: wrap; }
+  .tbtn { font: inherit; font-size: 0.875rem; font-weight: 500; min-height: 2.5rem; padding: 0.5rem 1rem; border: 1px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; }
+  .tbtn--solid { background: var(--ink); color: var(--paper); }
+  .tbtn:disabled { opacity: 0.4; cursor: default; }
+  .tbtn:focus-visible, .chk:focus-visible, .act:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .status:empty { display: none; }
+  .status { margin: calc(-1 * var(--s-4)) 0 var(--s-4); }
+  :global(.group + .group) { margin-top: var(--s-5); }
+  :global(.ghead) { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto; gap: var(--s-2); align-items: center; padding-bottom: var(--s-2); border-bottom: 1px solid var(--ink); }
+  :global(.ghead h3) { font-family: var(--font-display); font-weight: 400; font-size: 1.5rem; margin: 0; }
+  :global(.ghead .meta) { margin-left: 0.6em; font-family: var(--font-body); }
+  :global(.rows) { list-style: none; margin: 0; padding: 0; }
+  :global(.rows > li) { display: grid; grid-template-columns: 1.5rem minmax(0, 2fr) minmax(0, 3fr) 9.5rem; gap: var(--s-1) var(--gutter); align-items: baseline; border-bottom: 1px solid var(--rule); padding-block: var(--s-3); }
+  :global(.rows .kind) { color: var(--graphite); margin-bottom: 0.35rem; }
+  :global(.rows h4) { font-family: var(--font-display); font-weight: 400; font-size: 1.375rem; line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
+  :global(.rows .desc) { margin: 0 0 0.25rem; }
+  :global(.chk) { width: 1.1rem; height: 1.1rem; accent-color: var(--ink); margin: 0; }
+  :global(.acts) { display: flex; gap: var(--s-3); white-space: nowrap; justify-content: flex-end; }
+  :global(.act) { font-weight: 500; border-bottom: 1px solid currentColor; padding-bottom: 0.1em; background: none; border-top: 0; border-left: 0; border-right: 0; color: inherit; font: inherit; font-weight: 500; cursor: pointer; padding-inline: 0; }
+  @media (max-width: 800px) {
+    :global(.rows > li) { grid-template-columns: 1.5rem minmax(0, 1fr); }
+    :global(.rows > li > :nth-child(n + 3)) { grid-column: 2; }
+    :global(.acts) { justify-content: flex-start; }
+  }
 </style>
 <script>
-  import { loadPartnerData, el, formatDate, showSession } from '../../lib/partners-client';
+  import { loadPartnerData, el, formatDate, showSession, type PartnerItem } from '../../lib/partners-client';
+  import { Zip, ZipPassThrough } from 'fflate';
+
+  type File = PartnerItem & { type: 'file' | 'page'; folder: string };
   const slug = location.pathname.split('/')[2] || '';
-  const state = document.querySelector('[data-state]') as HTMLElement;
-  const list = document.querySelector('[data-list]') as HTMLElement;
+  const $ = (s: string) => document.querySelector(s) as HTMLElement;
+  const state = $('[data-state]'), list = $('[data-list]'), status = $('[data-status]');
+  const btnAll = $('[data-dl-all]') as HTMLButtonElement, btnSel = $('[data-dl-selected]') as HTMLButtonElement;
+  let busy = false;
+
+  const fmtSize = (n?: number | null) => n == null ? '' : n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(2)} GB`;
+  const fileName = (it: File) => it.path.split('/').pop() || it.title;
+  const safe = (s: string) => s.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'download';
+  const viewable = (it: File) => /\.(pdf|png|jpe?g|gif|webp|svg|txt)$/i.test(it.path);
+
   const data = await loadPartnerData();
   const p = data?.projects.find((x) => x.slug === slug);
   if (!data || !p) {
@@ -43,28 +83,149 @@ import PartnerSession from '../../components/PartnerSession.astro';
   } else {
     showSession(data.email);
     document.title = `${p.name} | Partners | RAL Companies`;
-    (document.querySelector('[data-name]') as HTMLElement).textContent = p.name;
-    if (p.location) (document.querySelector('[data-loc]') as HTMLElement).textContent = ` · ${p.location}`;
-    const sum = document.querySelector('[data-summary]') as HTMLElement;
+    $('[data-name]').textContent = p.name;
+    if (p.location) $('[data-loc]').textContent = ` · ${p.location}`;
+    const sum = $('[data-summary]');
     if (p.summary) { sum.textContent = p.summary; sum.hidden = false; }
-    if (!p.items.length) {
+    const items = p.items as File[];
+    // Manifest paths are plain storage keys (spaces allowed); encode each part for the URL.
+    const url = (it: File) => `/partners/${p.slug}/${it.path.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/')}`;
+    const files = items.filter((i) => i.type === 'file');
+
+    if (!items.length) {
       state.textContent = 'Nothing has been posted to this project yet.';
     } else {
       state.hidden = true;
-      for (const it of p.items) {
-        const li = el('li');
-        const head = el('div');
-        if (it.kind) head.append(el('p', 'label items__kind', it.kind));
-        head.append(el('h3', 'h2', it.title));
-        const body = el('div');
-        if (it.description) body.append(el('p', '', it.description));
-        if (it.updated) body.append(el('p', 'meta', `Updated ${formatDate(it.updated)}`));
-        const a = el('a', 'link', 'Open');
-        a.href = `/partners/${p.slug}/${it.path.replace(/^\/+/, '')}`;
-        li.append(head, body, a);
-        list.append(li);
+      // Group by folder, keeping the order items are listed in. Unfiled items come first.
+      const groups = new Map<string, File[]>([['', []]]);
+      for (const it of items) { const g = it.folder || ''; if (!groups.has(g)) groups.set(g, []); groups.get(g)!.push(it); }
+      for (const [folder, its] of groups) {
+        if (!its.length) continue;
+        const sec = el('div', 'group');
+        const gfiles = its.filter((i) => i.type === 'file');
+        if (folder) {
+          const head = el('div', 'ghead');
+          if (gfiles.length) {
+            const all = el('input', 'chk') as HTMLInputElement;
+            all.type = 'checkbox'; all.dataset.folder = folder; all.setAttribute('aria-label', `Select all files in ${folder}`);
+            head.append(all);
+          } else head.append(el('span'));
+          const h = el('h3', '', folder);
+          h.append(el('span', 'meta', `${its.length} ${its.length === 1 ? 'item' : 'items'}`));
+          head.append(h);
+          if (gfiles.length) {
+            const b = el('button', 'act', 'Download folder') as HTMLButtonElement;
+            b.type = 'button'; b.dataset.dlFolder = folder;
+            head.append(b);
+          } else head.append(el('span'));
+          sec.append(head);
+        }
+        const ul = el('ul', 'rows');
+        for (const it of its) {
+          const li = el('li');
+          if (it.type === 'file') {
+            const c = el('input', 'chk') as HTMLInputElement;
+            c.type = 'checkbox'; c.dataset.file = String(items.indexOf(it)); c.dataset.inFolder = folder;
+            c.setAttribute('aria-label', `Select ${it.title}`);
+            li.append(c);
+          } else li.append(el('span'));
+          const head = el('div');
+          if (it.kind) head.append(el('p', 'label kind', it.kind));
+          head.append(el('h4', '', it.title));
+          const body = el('div');
+          if (it.description) body.append(el('p', 'desc', it.description));
+          const bits = [it.updated ? `Updated ${formatDate(it.updated)}` : '', it.type === 'file' ? fmtSize(it.size) : ''].filter(Boolean).join(' · ');
+          if (bits) body.append(el('p', 'meta', bits));
+          const acts = el('div', 'acts');
+          if (it.type === 'page' || viewable(it)) {
+            const o = el('a', 'act', 'Open') as HTMLAnchorElement; o.href = url(it);
+            if (it.type === 'file') { o.target = '_blank'; o.rel = 'noopener'; }
+            acts.append(o);
+          }
+          if (it.type === 'file') {
+            const d = el('a', 'act', 'Download') as HTMLAnchorElement; d.href = `${url(it)}?download`;
+            acts.append(d);
+          }
+          li.append(head, body, acts);
+          ul.append(li);
+        }
+        sec.append(ul);
+        list.append(sec);
       }
       list.hidden = false;
+
+      if (files.length) {
+        $('[data-tools]').hidden = false;
+        const total = files.reduce((a, f) => a + (f.size || 0), 0);
+        btnAll.textContent = `Download all (${files.length} ${files.length === 1 ? 'file' : 'files'}${total ? ', ' + fmtSize(total) : ''})`;
+      }
+
+      const boxes = () => [...list.querySelectorAll<HTMLInputElement>('input[data-file]')];
+      const selected = () => boxes().filter((b) => b.checked).map((b) => items[+b.dataset.file!]);
+      const refresh = () => {
+        const n = selected().length;
+        btnSel.disabled = busy || !n;
+        btnSel.textContent = n ? `Download selected (${n})` : 'Download selected';
+        btnAll.disabled = busy;
+        list.querySelectorAll<HTMLInputElement>('input[data-folder]').forEach((f) => {
+          const inF = boxes().filter((b) => b.dataset.inFolder === f.dataset.folder);
+          const on = inF.filter((b) => b.checked).length;
+          f.checked = on === inF.length && on > 0; f.indeterminate = on > 0 && on < inF.length;
+        });
+      };
+      list.addEventListener('change', (e) => {
+        const t = e.target as HTMLInputElement;
+        if (t.dataset.folder != null) boxes().filter((b) => b.dataset.inFolder === t.dataset.folder).forEach((b) => { b.checked = t.checked; });
+        refresh();
+      });
+
+      // Builds a zip in the browser from the chosen files and saves it.
+      async function download(chosen: File[], zipName: string, keepFolders: boolean) {
+        if (busy || !chosen.length) return;
+        if (chosen.length === 1) { location.href = `${url(chosen[0])}?download`; return; }
+        busy = true; refresh();
+        const parts: Uint8Array[] = [];
+        let failed = 0;
+        try {
+          await new Promise<void>(async (resolve, reject) => {
+            const zip = new Zip((err, chunk, final) => { if (err) reject(err); else { parts.push(chunk); if (final) resolve(); } });
+            const used = new Set<string>();
+            for (let i = 0; i < chosen.length; i++) {
+              const it = chosen[i];
+              status.textContent = `Preparing your download: file ${i + 1} of ${chosen.length}…`;
+              let name = (keepFolders && it.folder ? safe(it.folder) + '/' : '') + safe(fileName(it));
+              for (let n = 2; used.has(name.toLowerCase()); n++) name = name.replace(/(\.[^./]+)?$/, ` (${n})$1`);
+              used.add(name.toLowerCase());
+              try {
+                const res = await fetch(url(it), { credentials: 'same-origin' });
+                if (!res.ok || !res.body) throw new Error(String(res.status));
+                const entry = new ZipPassThrough(name);
+                zip.add(entry);
+                const reader = res.body.getReader();
+                for (;;) { const { done, value } = await reader.read(); if (done) break; entry.push(value); }
+                entry.push(new Uint8Array(0), true);
+              } catch { failed++; }
+            }
+            zip.end();
+          });
+          const blob = new Blob(parts, { type: 'application/zip' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob); a.download = `${safe(zipName)}.zip`;
+          document.body.append(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+          status.textContent = failed ? `Downloaded, but ${failed} ${failed === 1 ? 'file' : 'files'} couldn’t be included. Try again, or email partners@ralcompanies.com.` : '';
+        } catch {
+          status.textContent = 'The download didn’t finish. Try again, or download files one at a time.';
+        } finally { busy = false; refresh(); }
+      }
+
+      btnAll.addEventListener('click', () => download(files, p.name, true));
+      btnSel.addEventListener('click', () => download(selected(), `${p.name} (selected)`, true));
+      list.addEventListener('click', (e) => {
+        const b = (e.target as HTMLElement).closest<HTMLElement>('[data-dl-folder]');
+        if (b) { const f = b.dataset.dlFolder!; download(files.filter((x) => x.folder === f), `${p.name} - ${f}`, false); }
+      });
+      refresh();
     }
   }
 </script>

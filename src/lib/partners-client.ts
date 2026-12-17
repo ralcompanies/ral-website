@@ -1,7 +1,9 @@
 // Client-side helpers for the partner pages. The pages are static shells;
 // functions/_middleware.js checks the sign-in and returns only the projects
 // the signed-in partner can see.
-export type PartnerItem = { title: string; path: string; kind?: string; updated?: string; description?: string };
+// type 'page' is an interactive page (a folder in storage, opened in place, never downloadable);
+// type 'file' is a single file that can be opened or downloaded. folder groups items on the page.
+export type PartnerItem = { title: string; path: string; kind?: string; updated?: string; description?: string; folder?: string; type?: 'file' | 'page'; size?: number | null };
 export type PartnerProject = { slug: string; name: string; location?: string; summary?: string; items: PartnerItem[] };
 export type PartnerData = { email: string; projects: PartnerProject[] };
 
