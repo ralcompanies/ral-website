@@ -5,7 +5,7 @@
 // type 'file' is a single file that can be opened or downloaded. folder groups items on the page.
 export type PartnerItem = { title: string; path: string; kind?: string; updated?: string; description?: string; folder?: string; type?: 'file' | 'page'; size?: number | null };
 export type PartnerProject = { slug: string; name: string; location?: string; summary?: string; items: PartnerItem[] };
-export type PartnerData = { email: string; projects: PartnerProject[] };
+export type PartnerData = { email: string; manager?: boolean; projects: PartnerProject[] };
 
 export async function loadPartnerData(): Promise<PartnerData | null> {
   try {

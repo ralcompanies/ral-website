@@ -7,6 +7,10 @@
 //    Cloudflare Access signs partners in by email code; this file checks the
 //    Access token and decides which projects each person can see. Partner files
 //    and the access list live in a private R2 bucket, never in this (public) repo.
+//    /partners/admin/ and /partners/api/admin/ are the admin page and its API
+//    (functions-lib/partners-admin.js), open only to Partner Portal admins.
+import { adminApi, isManager, RESERVED } from '../functions-lib/partners-admin.js';
+
 export async function onRequest(context) {
   const { request, env, next } = context;
   const url = new URL(request.url);
@@ -35,8 +39,7 @@ export async function onRequest(context) {
 /* ---------------------------------------------------------------- partners */
 
 const MANIFEST_KEY = '_partners.json';
-// Path segments under /partners/ that are not project slugs.
-const RESERVED = new Set(['api', 'project']);
+// Path segments under /partners/ that are not project slugs: RESERVED, from partners-admin.js.
 
 export const isPartnerPath = (p) => p === '/partners' || p.startsWith('/partners/');
 
@@ -50,23 +53,32 @@ export async function partners({ request, env, next }, url) {
 }
 
 async function partnersInner(request, env, next, url) {
-  if (request.method !== 'GET' && request.method !== 'HEAD') return text(405, 'Method not allowed.');
   const path = url.pathname;
+  const isAdminApi = path.startsWith('/partners/api/admin/');
+  if (request.method !== 'GET' && request.method !== 'HEAD' && !isAdminApi) return text(405, 'Method not allowed.');
   if (path === '/partners') return redirect(url, '/partners/');
+  if (path === '/partners/admin') return redirect(url, '/partners/admin/');
   if (!env.PARTNER_FILES || !env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) {
     return page(503, 'The Partner Portal is not set up yet', 'Please check back soon, or email partners@ralcompanies.com.');
   }
   const email = await accessEmail(request, env);
   if (!email) {
+    if (isAdminApi) return new Response(JSON.stringify({ error: 'Your sign-in expired. Reload the page to sign in again.' }), { status: 401, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
     return page(401, 'Sign in to the Partner Portal', 'Partner Portal sign-in only works at www.ralcompanies.com/partners/.');
   }
+  if (isAdminApi) return adminApi(request, env, url, email);
   const manifest = await loadManifest(env);
   const visible = projectsFor(manifest, email);
 
+  const manager = isManager(manifest, env, email);
   if (path === '/partners/') return next();
+  if (path === '/partners/admin/') {
+    if (!manager) return page(403, 'This page is for Partner Portal admins', `You’re signed in as ${escapeHtml(email)}.`);
+    return next();
+  }
   if (path === '/partners/api/projects') {
     const projects = await Promise.all(visible.map(async (p) => withSizes(env, publicProject(p))));
-    return json({ email, projects });
+    return json({ email, manager, projects });
   }
 
   const [, , slug, ...rest] = path.split('/'); // '', 'partners', slug, ...
