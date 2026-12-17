@@ -1,0 +1,12 @@
+headline: JPMorgan Leads $335 Million Loan for New Grand Cayman Resort
+publication: bloomberg
+date: '2026-12-10'
+url: https://www.bloomberg.com/news/articles/2026-12-10/jpmorgan-leads-335-million-loan-for-new-grand-cayman-resort
+category: coverage
+projects:
+- mandarin-oriental-grand-cayman
+featured: true
+internal_notes:
+- Added Dec 2026 from Josh's list of financing coverage. Original report of the $335M JPMorgan-led construction loan; names Melkonian Capital Management and RAL Companies as co-developers
+- 'Verified: Google Alert (Dec 11, 2026) gives this URL, the headline and the snippet naming RAL Companies. Bloomberg blocks automated fetches, so the full text was not read'
+- Featured so it leads the Press page; set featured to false to go back to the previous lead

@@ -251,3 +251,19 @@
   name: "Building Better Futures"
   tier: trade
   website: https://www.buildingbetterfuturespodcast.com
+- id: bloomberg
+  name: "Bloomberg"
+  tier: national
+  website: https://www.bloomberg.com
+- id: caribbean-journal
+  name: "Caribbean Journal"
+  tier: trade
+  website: https://www.caribjournal.com
+- id: cre-daily
+  name: "CRE Daily"
+  tier: trade
+  website: https://www.credaily.com
+- id: cayman-marl-road
+  name: "Cayman Marl Road"
+  tier: local
+  website: https://caymanmarlroad.com

@@ -1,6 +1,6 @@
 # RAL website: pre-launch checklist
 
-Internal. Generated November 12, 2026 from the content files (`internal_notes`) plus standing items. Launch-readiness list, not a development blocker.
+Internal. Generated December 17, 2026 from the content files (`internal_notes`) plus standing items. Launch-readiness list, not a development blocker.
 
 ## Facts to verify (48)
 
@@ -135,7 +135,7 @@ Internal. Generated November 12, 2026 from the content files (`internal_notes`) 
 - [ ] Confirm licence/usage rights: Getty images (ROAN folder, not used), operator photography (Four Seasons), listing photos (Franklin Tower), Mandarin Oriental name and marks.
 - [ ] Photographer credit lines where contracts require them (Evan Joseph, CTC, Binyan).
 
-## Press (196)
+## Press (205)
 
 - [ ] **Capella Telluride: On-Mountain Living at its Finest**: Added Sept 2026 from press research. Preview of Capella Telluride 'developed by RAL Companies and Affiliates'; notes RAL developed and owns the Inn at Lost Creek, ranked #1 in Telluride
 - [ ] **Capella Telluride: On-Mountain Living at its Finest**: Verified: curl of page: title, published_time 2007-05-25, RAL passages
@@ -330,6 +330,15 @@ Internal. Generated November 12, 2026 from the content files (`internal_notes`) 
 - [ ] **Cliffside Residence At Mandarin Oriental Grand Cayman Lists For $22.8 Million**: Verified: WebFetch of article: headline, author Emma Kershaw, date Mar 30 2026, RAL named
 - [ ] **EP 39: The Importance of Process and Passion in Development with Spencer Levine of RAL Companies & Affiliates LLC**: Added Sept 2026 from press research. Podcast interview with Spencer Levine on family-owned development, a municipal bond deal for Florida student housing, and community trust.
 - [ ] **EP 39: The Importance of Process and Passion in Development with Spencer Levine of RAL Companies & Affiliates LLC**: Verified: WebFetch Apple Podcasts episode page: title and release date April 7, 2026
+- [ ] **J.P. Morgan Leads $335 Million Construction Loan for Caribbean Resort Development**: Added Dec 2026 from Josh's list of financing coverage. Opens with Melkonian Capital Management and RAL Companies closing the $335M J.P. Morgan-led loan
+- [ ] **J.P. Morgan Leads $335 Million Construction Loan for Caribbean Resort Development**: Verified: fetch of page: headline, December 10, 2026, RAL Companies in first sentence (rest is paywalled)
+- [ ] **JPMorgan Leads $335 Million Loan for New Grand Cayman Resort**: Added Dec 2026 from Josh's list of financing coverage. Original report of the $335M JPMorgan-led construction loan; names Melkonian Capital Management and RAL Companies as co-developers
+- [ ] **JPMorgan Leads $335 Million Loan for New Grand Cayman Resort**: Verified: Google Alert (Dec 11, 2026) gives this URL, the headline and the snippet naming RAL Companies. Bloomberg blocks automated fetches, so the full text was not read
+- [ ] **JPMorgan Leads $335 Million Loan for New Grand Cayman Resort**: Featured so it leads the Press page; set featured to false to go back to the previous lead
+- [ ] **Mandarin Oriental Grand Cayman Lands $335M JPMorgan Loan**: Added Dec 2026 from Josh's list of financing coverage. Names Melkonian Capital Management and RAL Companies as co-developers. Yahoo Finance ran the same CRE Daily story, so only the original is listed
+- [ ] **Mandarin Oriental Grand Cayman Lands $335M JPMorgan Loan**: Verified: fetch of page: headline, December 11, 2026, RAL Companies in "The Project" section
+- [ ] **Mandarin Oriental Grand Cayman secures $335M construction financing**: Added Dec 2026 from Josh's list of financing coverage. Cayman Islands local news on the $335M construction financing
+- [ ] **Mandarin Oriental Grand Cayman secures $335M construction financing**: Partly verified: Google Alert (Dec 11, 2026) gives this URL, headline and date. The site blocks automated fetches, so whether the body names RAL was not checked
 - [ ] 25 clippings imported from the live site with dates read from the PDFs; 3 have confirmed original URLs, the rest link to the archived PDF. Find original URLs.
 - [ ] Find original article URLs for clippings (PDF fallbacks used now).
 - [ ] Import remaining ~85 live-site clippings progressively.
